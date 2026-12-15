@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""模型解析、缓存与下载。
+"""Model resolution, caching, and download.
 
-当前实验使用 7 个模型：
-BERT、MacBERT、RoBERTa、DistilBERTMultilingual、GPT2、
-Meta-Llama-3.2-1B、Qwen3-0.6B。
+The current experiment uses seven models:
+BERT, MacBERT, RoBERTa, DistilBERTMultilingual, GPT2,
+Meta-Llama-3.2-1B, and Qwen3-0.6B.
 
-所有本地目录与缓存统一来自 config.py 中的 {{...}} 占位符或同名环境变量，
-不依赖任何本机或服务器绝对路径。
+Local directories and caches come exclusively from the {{...}} placeholders in
+config.py or their matching environment variables. No machine-specific or
+server-specific absolute paths are hard-coded.
 """
 
 from __future__ import annotations
@@ -53,7 +54,7 @@ BIG_CACHE = MODELSCOPE_CACHE
 HOME_CACHE = MODELSCOPE_CACHE / "hub" / "models"
 HOME_CACHE_ALT = MODELSCOPE_CACHE / "hub"
 
-# 主训练入口会通过 --model-root 覆盖此列表；直接调用时使用 config.py 中的 MODEL_ROOT 占位符或环境变量。
+# The main training entry point overrides this list with --model-root; direct calls use MODEL_ROOT from config.py.
 MODEL_ROOT_CANDIDATES = [str(MODEL_ROOT)]
 MODEL_ORDER = list(MODELS)
 DEFAULT_MODELS_FOR_DOWNLOAD = MODEL_ORDER
@@ -77,7 +78,7 @@ MODEL_DIR_ALIASES = {
     "Qwen3-0.6B": ["Qwen3-0.6B", "Qwen3-0.6B-Instruct"],
 }
 
-# 本地模型缺失时，从魔搭社区下载的候选 ID（按顺序尝试）。
+# Candidate ModelScope IDs downloaded in order when no local model is found.
 MODEL_CANDIDATES = {
     "BERT": [
         "tiansz/bert-base-chinese",
@@ -125,7 +126,7 @@ MODEL_KEYWORDS = {
     "Qwen3-0.6B": ["qwen3-0.6b"],
 }
 
-# BERT/MacBERT 微调最后两层；其余五个模型使用 LoRA。
+# BERT/MacBERT fine-tune the last two layers; the other five models use LoRA.
 LORA_FLAGS = {
     "BERT": False,
     "MacBERT": False,
@@ -150,7 +151,7 @@ LORA_TARGET_MODULES = {
     "Qwen3-0.6B": ["q_proj", "k_proj", "v_proj", "o_proj"],
 }
 
-# Llama 沿用原实验的 SEQ_CLS PEFT 包装；其余 LoRA 模型使用通用 PeftModel。
+# Llama keeps the original SEQ_CLS PEFT wrapper; other LoRA models use generic PeftModel.
 LORA_TASK_TYPES = {
     "BERT": None,
     "MacBERT": None,
@@ -161,7 +162,7 @@ LORA_TASK_TYPES = {
     "Qwen3-0.6B": None,
 }
 
-# 例如 FORCE_REDOWNLOAD="GPT2,Qwen3-0.6B" python main.py
+# Example: FORCE_REDOWNLOAD="GPT2,Qwen3-0.6B" python main.py
 FORCE_REDOWNLOAD_MODELS = {
     name.strip()
     for name in os.environ.get("FORCE_REDOWNLOAD", "").split(",")
@@ -179,7 +180,7 @@ WEIGHT_FILES = (
 
 
 def get_model_root() -> str:
-    """返回实际存在的模型根目录；都不存在时返回第一个配置目录。"""
+    """Return the first existing model root, or the first configured root if none exists."""
     for root in MODEL_ROOT_CANDIDATES:
         if Path(root).is_dir():
             return root
@@ -187,12 +188,12 @@ def get_model_root() -> str:
 
 
 def _get_snapshot_download():
-    """延迟导入 modelscope；缺失时自动安装。"""
+    """Lazily import modelscope, installing it automatically if missing."""
     global _snapshot_download
     if _is_placeholder(TMP_DIR) or _is_placeholder(BIG_CACHE):
         raise RuntimeError(
-            "路径占位符尚未配置：请替换 config.py 中的 {{CACHE_ROOT}}，"
-            "或设置环境变量 EEG_LLM_CACHE_ROOT。"
+            "Path placeholder is not configured: replace {{CACHE_ROOT}} in config.py "
+            "or set EEG_LLM_CACHE_ROOT."
         )
     TMP_DIR.mkdir(parents=True, exist_ok=True)
     if _snapshot_download is not None:
@@ -200,7 +201,7 @@ def _get_snapshot_download():
     try:
         from modelscope import snapshot_download as fn
     except ImportError:
-        print("未安装 modelscope，正在自动安装 ...", flush=True)
+        print("modelscope is not installed; installing automatically ...", flush=True)
         subprocess.check_call([sys.executable, "-m", "pip", "install", "-U", "modelscope"])
         from modelscope import snapshot_download as fn
     _snapshot_download = fn
@@ -222,7 +223,7 @@ def _indexed_shards(path: Path, index_name: str) -> list[str]:
 
 
 def has_model_weights(path: str | Path) -> bool:
-    """分片模型必须所有 shard 都存在；单文件模型检查权重文件。"""
+    """Require all shards for indexed models; check the weight file for single-file models."""
     path = Path(path)
     for index_name in ("model.safetensors.index.json", "pytorch_model.bin.index.json"):
         shards = _indexed_shards(path, index_name)
@@ -232,7 +233,7 @@ def has_model_weights(path: str | Path) -> bool:
 
 
 def find_in_model_root(name: str) -> str | None:
-    """先按 MODEL_ROOT 下的 <dir> 布局查找。"""
+    """First search the MODEL_ROOT/<dir> layout."""
     for candidate in _model_root_candidates(name):
         if (candidate / "config.json").exists() and has_model_weights(candidate):
             return str(candidate)
@@ -240,7 +241,7 @@ def find_in_model_root(name: str) -> str | None:
 
 
 def candidate_paths(model_id: str) -> list[Path]:
-    """列出某个魔搭 ID 可能已经存在的缓存目录。"""
+    """List possible cached directories for a ModelScope ID."""
     return [
         BIG_CACHE / model_id,
         BIG_CACHE / "models" / model_id,
@@ -270,69 +271,69 @@ def find_cached_by_keyword(keywords: list[str]) -> str | None:
 
 
 def _link_into_model_root(name: str, downloaded_path: str | Path) -> None:
-    """在缓存和 MODEL_ROOT/<dir> 之间建立软链接，方便固定目录结构。"""
+    """Create a symlink between the cache and MODEL_ROOT/<dir> for a stable layout."""
     target = Path(get_model_root()) / MODEL_DIR_ALIASES[name][0]
     if target.exists():
         return
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         os.symlink(downloaded_path, target)
-        print(f"已建立软链接：{target} -> {downloaded_path}", flush=True)
+        print(f"Created symlink: {target} -> {downloaded_path}", flush=True)
     except OSError as error:
-        print(f"建立软链接失败（不影响训练）：{target}，原因：{error}", flush=True)
+        print(f"Could not create symlink (training can continue): {target}; {error}", flush=True)
 
 
 def ensure_model(name: str, verbose: bool = True) -> str:
-    """确保模型可用：MODEL_ROOT 本地目录 -> 缓存 -> 从魔搭下载。"""
+    """Ensure a model is available: local MODEL_ROOT -> cache -> ModelScope download."""
     if name not in MODEL_DIR_ALIASES:
-        raise KeyError(f"未知模型：{name}")
+        raise KeyError(f"Unknown model: {name}")
     if name not in FORCE_REDOWNLOAD_MODELS:
         local = find_in_model_root(name)
         if local:
             if verbose:
-                print(f"模型已存在：{name} -> {local}", flush=True)
+                print(f"Model already exists: {name} -> {local}", flush=True)
             return local
 
         for model_id in MODEL_CANDIDATES[name]:
             existing = find_cached_model(model_id)
             if existing:
                 if verbose:
-                    print(f"模型已存在（魔搭缓存）：{name} -> {existing}", flush=True)
+                    print(f"Model already exists in ModelScope cache: {name} -> {existing}", flush=True)
                 _link_into_model_root(name, existing)
                 return existing
 
         matched = find_cached_by_keyword(MODEL_KEYWORDS[name])
         if matched:
             if verbose:
-                print(f"模型已存在（关键词匹配）：{name} -> {matched}", flush=True)
+                print(f"Model already exists (keyword match): {name} -> {matched}", flush=True)
             _link_into_model_root(name, matched)
             return matched
     elif verbose:
-        print(f"强制从魔搭重新下载：{name}", flush=True)
+        print(f"Forcing ModelScope redownload: {name}", flush=True)
 
     snapshot_download = _get_snapshot_download()
     if verbose:
-        print(f"魔搭模型主页：{MODEL_LINKS[name]}", flush=True)
+        print(f"ModelScope model page: {MODEL_LINKS[name]}", flush=True)
     tried = []
     for model_id in MODEL_CANDIDATES[name]:
         tried.append(model_id)
         if verbose:
-            print(f"正在从魔搭社区下载：{name} ({model_id})", flush=True)
+            print(f"Downloading from ModelScope: {name} ({model_id})", flush=True)
         try:
             path = snapshot_download(model_id, cache_dir=str(BIG_CACHE))
         except Exception as error:
             if verbose:
-                print(f"  该 id 下载失败：{model_id}（{error}），尝试下一个 id", flush=True)
+                print(f"  Download failed for {model_id} ({error}); trying the next ID", flush=True)
             continue
         if verbose:
-            print(f"下载完成：{name} -> {path}", flush=True)
+            print(f"Download complete: {name} -> {path}", flush=True)
         _link_into_model_root(name, path)
         return path
 
     raise RuntimeError(
-        f"{name} 的所有候选 ID 都不可用：{tried}。"
-        "请替换 {{MODEL_ROOT}} 占位符，或设置 EEG_LLM_MODEL_ROOT 指向真实模型根目录；"
-        f"当前值为：{MODEL_ROOT}。也可确认网络与 modelscope 安装正常。"
+        f"All candidate IDs failed for {name}: {tried}. "
+        "Replace the {{MODEL_ROOT}} placeholder or set EEG_LLM_MODEL_ROOT to the real model root; "
+        f"current value: {MODEL_ROOT}. Also check network access and the modelscope installation."
     )
 
 
@@ -344,5 +345,5 @@ def ensure_all_models(names: list[str], verbose: bool = True):
             paths[name] = ensure_model(name, verbose=verbose)
         except Exception as error:
             failed[name] = str(error)
-            print(f"模型准备失败，跳过：{name}，原因：{error}", flush=True)
+            print(f"Failed to prepare model; skipping {name}: {error}", flush=True)
     return paths, failed

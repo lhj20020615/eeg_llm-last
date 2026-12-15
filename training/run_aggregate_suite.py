@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""模型内聚合加贡献：5 折 × 3 seeds × 7 模型 × 3 融合一键调度。"""
+"""One-shot runner for in-model aggregation + contribution: 5 folds x 3 seeds x 7 models x 3 fusion modes."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def run_stage(args,model,mode,condition,seed,fold,epochs=EPOCHS,patience=None,fe
     sd=stage_dir(args.run_root,model,mode,condition,feature_strategy,seed,fold); sp=sd/"status.json"
     if sp.exists():
         try:
-            if json.loads(sp.read_text(encoding="utf-8-sig")).get("status")=="completed": print(f"已完成，跳过：{stage_name(model,mode,condition,feature_strategy,seed,fold)}",flush=True); return
+            if json.loads(sp.read_text(encoding="utf-8-sig")).get("status")=="completed": print(f"Already completed; skipping: {stage_name(model,mode,condition,feature_strategy,seed,fold)}",flush=True); return
         except Exception: pass
     patience=args.patience if patience is None else patience
     cmd=[sys.executable,"train_contrib_stage.py","--train-file",str(args.train_file),"--val-file",str(args.val_file),"--model-root",str(args.model_root),"--model-name",model,"--mode",mode,"--condition",condition,"--feature-strategy",feature_strategy,"--fold-seed",str(seed),"--fold",str(fold),"--epochs",str(epochs),"--patience",str(patience),"--early-stop-start-epoch",str(args.early_stop_start_epoch),"--batch-groups",str(args.batch_groups),"--grad-accum",str(args.grad_accum),"--run-root",str(args.run_root)]
@@ -170,7 +170,7 @@ def paired_by_feature_strategy(df,left_strategy,right_strategy):
 def summarize(args):
     out=args.run_root/"summary"; out.mkdir(parents=True,exist_ok=True)
     df=collect(args.run_root); df.to_csv(out/"results.csv",index=False,encoding="utf-8-sig")
-    if df.empty: raise SystemExit("没有有效结果")
+    if df.empty: raise SystemExit("No valid results found")
     main=df[(df.feature_strategy==MAIN_FEATURE_STRATEGY)&df.condition.isin(["text_only","aggregate_contrib"])].copy()
     grouped=[]
     for (model,mode,condition),g in main.groupby(["model","mode","condition"]):
@@ -215,40 +215,40 @@ def summarize(args):
     payload={"generated_at":datetime.now().isoformat(timespec="seconds"),"best_cell":best,"comparisons":comps,"best_aggregate_vs_contrib":agg_stat,"ablations":ablation_rows}
     (out/"summary.json").write_text(json.dumps(payload,ensure_ascii=False,indent=2),encoding="utf-8")
 
-    lines=["模型内聚合加贡献实验：最终文字评价指标","",f"生成时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}","", "="*100,"一、模型 × 条件 × 融合方式：验证集总体指标","="*100]
-    header=f"{'模型':26s} {'条件/融合':28s} {'n':>3s} {'Val ACC':>9s} {'SD':>8s} {'Train ACC':>10s} {'Gap':>8s} {'MacroF1':>9s} {'WeightF1':>9s} {'Epoch中位':>9s}"
+    lines=["In-Model Aggregation + Contribution: Final Text Evaluation Metrics","",f"Generated at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}","", "="*100,"1. Model x Condition x Fusion: Validation Overall Metrics","="*100]
+    header=f"{'Model':26s} {'Condition/Fusion':28s} {'n':>3s} {'Val ACC':>9s} {'SD':>8s} {'Train ACC':>10s} {'Gap':>8s} {'MacroF1':>9s} {'WeightF1':>9s} {'Median Epoch':>9s}"
     lines += [header,"-"*len(header)]
     order={c:i for i,c in enumerate(["text_only","aggregate","aggregate_contrib"])}
     for _,r in grouped.sort_values(["model","condition","mode"],key=lambda s:s.map(order) if s.name=="condition" else s).iterrows():
         label="text_only" if r.condition=="text_only" else f"{r.condition}:{r['mode']}"
         lines.append(f"{r.model:26s} {label:28s} {int(r.n):>3d} {fmt(r.mean_acc,2,True):>9s} {fmt(r.sd_acc,2,True):>8s} {fmt(r.mean_train_acc,2,True):>10s} {fmt(r.mean_gap,2,True):>8s} {fmt(r.mean_f1_macro):>9s} {fmt(r.mean_f1_weighted):>9s} {fmt(r.median_epoch,1):>9s}")
-    lines += ["","="*100,"二、逐新颖度指标：均值","="*100]
-    header=f"{'模型':26s} {'条件/融合':28s} {'n':>3s} {'LNM F1':>8s} {'MNM F1':>8s} {'HNM F1':>8s} {'LNM P/R':>17s} {'MNM P/R':>17s} {'HNM P/R':>17s}"
+    lines += ["","="*100,"2. Per-Novelty Metrics: Means","="*100]
+    header=f"{'Model':26s} {'Condition/Fusion':28s} {'n':>3s} {'LNM F1':>8s} {'MNM F1':>8s} {'HNM F1':>8s} {'LNM P/R':>17s} {'MNM P/R':>17s} {'HNM P/R':>17s}"
     lines += [header,"-"*len(header)]
     for _,r in grouped.sort_values(["model","condition","mode"],key=lambda s:s.map(order) if s.name=="condition" else s).iterrows():
         label="text_only" if r.condition=="text_only" else f"{r.condition}:{r['mode']}"
         lines.append(f"{r.model:26s} {label:28s} {int(r.n):>3d} {fmt(r.mean_f1_LNM):>8s} {fmt(r.mean_f1_MNM):>8s} {fmt(r.mean_f1_HNM):>8s} {fmt(r.mean_p_LNM,3)+'/'+fmt(r.mean_r_LNM,3):>17s} {fmt(r.mean_p_MNM,3)+'/'+fmt(r.mean_r_MNM,3):>17s} {fmt(r.mean_p_HNM,3)+'/'+fmt(r.mean_r_HNM,3):>17s}")
-    lines += ["","="*100,"三、aggregate_contrib 相对 text_only 的配对比较","="*100,"ACC 差值 = aggregate_contrib - text_only；p 为原始 p。"]
-    header=f"{'模型':26s} {'融合方式':20s} {'n':>3s} {'ΔACC':>9s} {'95% CI':>24s} {'dz':>8s} {'正/负/零':>10s} {'p_t':>12s} {'p_Wilcoxon':>12s}"
+    lines += ["","="*100,"3. Paired Comparisons: aggregate_contrib vs text_only","="*100,"ACC difference = aggregate_contrib - text_only; p denotes the raw p-value."]
+    header=f"{'Model':26s} {'Fusion Mode':20s} {'n':>3s} {'dACC':>9s} {'95% CI':>24s} {'dz':>8s} {'Pos/Neg/Zero':>10s} {'p_t':>12s} {'p_Wilcoxon':>12s}"
     lines += [header,"-"*len(header)]
     for c in comps:
         ci=f"[{c['ci_low']*100:+.2f}, {c['ci_high']*100:+.2f}] pp" if c.get("ci_low") is not None else "NA"
         lines.append(f"{c['model']:26s} {c['mode']:20s} {c['n']:>3d} {c['mean_delta']*100:>+8.2f}pp {ci:>24s} {fmt(c.get('dz'),3):>8s} {c['positive']:>2d}/{c['negative']:>2d}/{c['zero']:>2d} {fmt_p(c.get('p_t')):>12s} {fmt_p(c.get('p_wilcoxon')):>12s}")
-    lines += ["","="*100,"四、最佳 aggregate_contrib cell","="*100,f"{best['model']} / {best['mode']}：Val ACC={fmt(best['mean_acc'],2,True)}，Macro F1={fmt(best['mean_f1_macro'])}，Weighted F1={fmt(best['mean_f1_weighted'])}"]
+    lines += ["","="*100,"4. Best aggregate_contrib Cell","="*100,f"{best['model']} / {best['mode']}: Val ACC={fmt(best['mean_acc'],2,True)}, Macro F1={fmt(best['mean_f1_macro'])}, Weighted F1={fmt(best['mean_f1_weighted'])}"]
     contribution_rows=main[(main.condition=="aggregate_contrib")&main.contribution_entropy_over_n.notna()]
     if not contribution_rows.empty:
-        lines += ["",f"贡献统计均值：entropy/n={contribution_rows.contribution_entropy_over_n.mean():.4f}，max_excess={contribution_rows.contribution_max_excess.mean():.4f}，weight_sd={contribution_rows.contribution_weight_sd.mean():.4f}"]
+        lines += ["",f"Contribution statistics (mean): entropy/n={contribution_rows.contribution_entropy_over_n.mean():.4f}, max_excess={contribution_rows.contribution_max_excess.mean():.4f}, weight_sd={contribution_rows.contribution_weight_sd.mean():.4f}"]
     if agg_stat:
-        lines += ["","="*100,"五、最佳 cell：aggregate_contrib 相对 aggregate","="*100,f"ΔACC={agg_stat['mean_delta']*100:+.2f} pp，95% CI=[{agg_stat['ci_low']*100:+.2f}, {agg_stat['ci_high']*100:+.2f}] pp，dz={fmt(agg_stat.get('dz'),3)}，提升/下降/持平={agg_stat['positive']}/{agg_stat['negative']}/{agg_stat['zero']}，p_t={fmt_p(agg_stat.get('p_t'))}，p_Wilcoxon={fmt_p(agg_stat.get('p_wilcoxon'))}"]
-    lines += ["","="*100,"六、最佳 cell 特征与脑区消融：相对主 20D 特征","="*100]
+        lines += ["","="*100,"5. Best Cell: aggregate_contrib vs aggregate","="*100,f"dACC={agg_stat['mean_delta']*100:+.2f} pp, 95% CI=[{agg_stat['ci_low']*100:+.2f}, {agg_stat['ci_high']*100:+.2f}] pp, dz={fmt(agg_stat.get('dz'),3)}, improved/worse/tied={agg_stat['positive']}/{agg_stat['negative']}/{agg_stat['zero']}, p_t={fmt_p(agg_stat.get('p_t'))}, p_Wilcoxon={fmt_p(agg_stat.get('p_wilcoxon'))}"]
+    lines += ["","="*100,"6. Best Cell Feature and Scalp-Region Ablations: Relative to Main 20D Features","="*100]
     if not ablation_table.empty:
-        header=f"{'特征策略':40s} {'n':>3s} {'Val ACC':>9s} {'MacroF1':>9s} {'WeightF1':>9s} {'ΔACC':>9s} {'正/负/零':>10s} {'p_t':>12s} {'p_Wilcoxon':>12s}"
+        header=f"{'Feature Strategy':40s} {'n':>3s} {'Val ACC':>9s} {'MacroF1':>9s} {'WeightF1':>9s} {'dACC':>9s} {'Pos/Neg/Zero':>10s} {'p_t':>12s} {'p_Wilcoxon':>12s}"
         lines += [header,"-"*len(header)]
         for _,r in ablation_table.iterrows():
             lines.append(f"{r.feature_strategy:40s} {int(r.n):>3d} {fmt(r.mean_acc,2,True):>9s} {fmt(r.mean_f1_macro):>9s} {fmt(r.mean_f1_weighted):>9s} {r.delta_vs_reference*100:>+8.2f}pp {int(r.positive):>2d}/{int(r.negative):>2d}/{int(r.zero):>2d} {fmt_p(r.p_t):>12s} {fmt_p(r.p_wilcoxon):>12s}")
     else:
-        lines.append("尚无消融结果。")
-    lines += ["","="*100,"七、口径说明","="*100,"1. 主指标为句子级：同一句子的全部 subject-person logits 先平均。","2. batch 单位是句子组；4 组约 68 个 subject-sentence EEG 观测。","3. 4065 个 subject-person 观测嵌套于 240 个句子，不是独立句子。","4. 5 折按 Sentence 分组，seeds=42/43/44。","5. 贡献和聚合都在模型内部由同一注意力权重产生。","6. 特征消融包含 full ERP、N400/LPC peak/trough、去 peak/trough；脑区消融包含 10 个 region-only 和 10 个 region-drop。"]
+        lines.append("No ablation results yet.")
+    lines += ["","="*100,"7. Metric Definitions","="*100,"1. The primary metric is sentence-level: all subject-person logits for a sentence are averaged first.","2. Batch size is measured in sentence groups; four groups contain about 68 subject-sentence EEG observations.","3. The 4065 subject-person observations are nested in 240 sentences and are not independent sentences.","4. Five folds are grouped by Sentence, with seeds=42/43/44.","5. Contributions and aggregation are produced internally from the same attention weights.","6. Feature ablations cover full ERP, N400/LPC peak/trough, and removing peak/trough; region ablations cover 10 region-only and 10 region-drop settings."]
     report="\n".join(lines)+"\n"; (out/"FINAL_REPORT.md").write_text(report,encoding="utf-8-sig"); (out/"FINAL_REPORT.txt").write_text(report,encoding="utf-8-sig")
     print("\n"+report,flush=True)
     return best,payload
@@ -263,32 +263,32 @@ def run_post_analyses(args,best,payload):
     run([sys.executable,"summary_results.py","--run-root",str(args.run_root)])
     summary_dir=args.run_root/"summary"
     lines=[
-        "# Q7–Q13 补充实验状态报告","",
-        "## Q7 ERP 统计分析","",
-        "- 已运行 `run_region_anova.py`。",
-        f"- 200D ANOVA 与 post-hoc 输出：`{args.run_root/'anova'}`。","",
-        "## Q8 微调方式","",
-        "- BERT/MacBERT：冻结 embedding 和前10层，微调最后2层。",
-        "- RoBERTa/DistilBERT/GPT2/Llama/Qwen：LoRA。","",
-        "## Q9 融合方式","",
-        "- baseline / linear_embedding / gated_fusion 三种均已运行。","",
-        "## Q10 训练参数","",
-        "- batch 单位为句子组，默认4组；最大25 epochs；早停关闭。",
-        "- 每个模型使用独立学习率，具体见 `model_manifest.json`。","",
-        "## Q11 数据划分","",
-        "- 5 折按句子分层分组，seeds=42/43/44；同一句全部 subject-person 行不跨折。",
-        "- 4065 是 subject-sentence 观测，独立句子数为240。","",
-        "## Q12 指标格式","",
-        f"- 总体、macro/weighted P/R/F1、逐新颖度 P/R/F1：`{summary_dir/'FINAL_REPORT.txt'}`。",
-        f"- novelty wide：`{summary_dir/'novelty_wide_summary.xlsx'}`。",
-        f"- 全指标 Excel：`{summary_dir/'summary_results.xlsx'}`。","",
-        "## Q13 配对显著性","",
-        f"- 主比较：`{summary_dir/'paired_significance.csv'}`。",
-        f"- 消融比较：`{summary_dir/'best5_vs_full_ablation_stats.csv'}`。","",
-        "## Q14 自动模型选择","",
-        f"- 已选择最佳 cell：{best['model']} / {best['mode']}。",
-        "- 选择依据：15 个 fold-seed 的句子级验证 ACC 平均值；同分参考 Macro F1。",
-        f"- 选择文件：`{args.run_root/'selected_cell.json'}`。",
+        "# Q7-Q13 Supplementary Experiment Status Report","",
+        "## Q7 ERP Statistical Analysis","",
+        "- `run_region_anova.py` has been run.",
+        f"- 200D ANOVA and post-hoc outputs: `{args.run_root/'anova'}`.","",
+        "## Q8 Fine-Tuning Strategy","",
+        "- BERT/MacBERT: freeze embeddings and the first 10 layers; fine-tune the last 2 layers.",
+        "- RoBERTa/DistilBERT/GPT2/Llama/Qwen: LoRA.","",
+        "## Q9 Fusion Modes","",
+        "- baseline / linear_embedding / gated_fusion have all been run.","",
+        "## Q10 Training Parameters","",
+        "- Batch size is measured in sentence groups (default: 4); maximum 25 epochs; early stopping disabled.",
+        "- Each model uses its own learning rate; see `model_manifest.json`.","",
+        "## Q11 Data Splits","",
+        "- Five stratified folds are grouped by sentence, seeds=42/43/44; all subject-person rows for a sentence stay in one fold.",
+        "- 4065 is the number of subject-sentence observations; there are 240 unique sentences.","",
+        "## Q12 Metric Format","",
+        f"- Overall and macro/weighted P/R/F1, plus per-novelty P/R/F1: `{summary_dir/'FINAL_REPORT.txt'}`.",
+        f"- novelty wide: `{summary_dir/'novelty_wide_summary.xlsx'}`.",
+        f"- Full metrics Excel workbook: `{summary_dir/'summary_results.xlsx'}`.","",
+        "## Q13 Paired Significance","",
+        f"- Main comparisons: `{summary_dir/'paired_significance.csv'}`.",
+        f"- Ablation comparisons: `{summary_dir/'best5_vs_full_ablation_stats.csv'}`.","",
+        "## Q14 Automatic Model Selection","",
+        f"- Selected best cell: {best['model']} / {best['mode']}.",
+        "- Selection rule: mean sentence-level validation ACC over 15 fold-seed runs; ties are resolved by Macro F1.",
+        f"- Selection file: `{args.run_root/'selected_cell.json'}`.",
     ]
     (summary_dir/"reviewer_7_13_update.md").write_text("\n".join(lines)+"\n",encoding="utf-8-sig")
     print("\n".join(lines),flush=True)
@@ -312,7 +312,7 @@ def main():
             run_stage(args,"BERT",mode,"aggregate_contrib",42,1,epochs=1,feature_strategy=MAIN_FEATURE_STRATEGY)
         run_stage(args,"BERT","baseline","text_only",42,1,epochs=1,feature_strategy=MAIN_FEATURE_STRATEGY)
         return
-    print("\n===== 主实验：text_only + aggregate_contrib =====",flush=True)
+    print("\n===== Main experiment: text_only + aggregate_contrib =====",flush=True)
     for model in MODELS:
         for seed in FOLD_SEEDS:
             for fold in range(1,N_FOLDS+1):
@@ -325,12 +325,12 @@ def main():
     (args.run_root/"selected_cell.json").write_text(json.dumps(best,ensure_ascii=False,indent=2,default=lambda x:x.item() if hasattr(x,"item") else str(x)),encoding="utf-8")
     if args.selection_only: return
     if not args.skip_ablations:
-        print(f"\n===== 最佳 cell 纯聚合消融：{best['model']} / {best['mode']} =====",flush=True)
+        print(f"\n===== Best-cell aggregate-only ablation: {best['model']} / {best['mode']} =====",flush=True)
         for seed in FOLD_SEEDS:
             for fold in range(1,N_FOLDS+1):
                 run_stage(args,best["model"],best["mode"],"aggregate",seed,fold,feature_strategy=MAIN_FEATURE_STRATEGY)
         strategies=FULL_FEATURE_STRATEGIES+REGION_STRATEGIES
-        print(f"\n===== 最佳 cell 特征/脑区消融：{best['model']} / {best['mode']}，共 {len(strategies)} 个策略 =====",flush=True)
+        print(f"\n===== Best-cell feature/region ablations: {best['model']} / {best['mode']}, {len(strategies)} strategies =====",flush=True)
         for strategy in strategies:
             for seed in FOLD_SEEDS:
                 for fold in range(1,N_FOLDS+1):

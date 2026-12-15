@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""学习率探针：每个模型只跑 seed42、fold1、25 epochs。"""
+"""Learning-rate probe: run only seed=42, fold=1, and 25 epochs for each model."""
 
 from __future__ import annotations
 import argparse, csv, json, subprocess, sys
@@ -17,7 +17,7 @@ def parse_args():
     p.add_argument("--models",nargs="+",default=MODELS,choices=MODELS); p.add_argument("--batch-groups",type=int,default=BATCH_SIZE); p.add_argument("--grad-accum",type=int,default=1)
     p.add_argument("--lora-lr",type=float,default=None); p.add_argument("--bert-backbone-lr",type=float,default=None); p.add_argument("--bert-head-lr",type=float,default=None)
     p.add_argument("--out-root",type=Path,default=LR_PROBE_OUTPUT_ROOT)
-    p.add_argument("--run-root",type=Path,default=None,help="指定已有探针目录可跳过已完成阶段")
+    p.add_argument("--run-root",type=Path,default=None,help="Use an existing probe directory so completed stages can be skipped")
     return p.parse_args()
 
 def lrs(model,args):
@@ -45,7 +45,7 @@ def main():
         w=csv.DictWriter(f,fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows(rows)
     with (run_root/"learning_rate_probe_curves.csv").open("w",newline="",encoding="utf-8-sig") as f:
         w=csv.DictWriter(f,fieldnames=list(curves[0].keys())); w.writeheader(); w.writerows(curves)
-    lines=["学习率探针结果","",f"seed={args.seed}, fold={args.fold}, epochs={args.epochs}",f"condition={args.condition}, mode={args.mode}, batch_groups={args.batch_groups}","","| 模型 | 策略 | backbone LR | head LR | Best Epoch | Best Val ACC | Train ACC at Best | Final Train ACC | Final Val ACC |","|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+    lines=["Learning-Rate Probe Results","",f"seed={args.seed}, fold={args.fold}, epochs={args.epochs}",f"condition={args.condition}, mode={args.mode}, batch_groups={args.batch_groups}","","| Model | Policy | backbone LR | head LR | Best Epoch | Best Val ACC | Train ACC at Best | Final Train ACC | Final Val ACC |","|---|---|---:|---:|---:|---:|---:|---:|---:|"]
     for r in rows: lines.append(f"| {r['model']} | {r['policy']} | {r['backbone_lr']:g} | {r['head_lr']:g} | {r['best_epoch']} | {r['best_val_acc']*100:.2f}% | {r['train_acc_at_best']*100:.2f}% | {r['final_train_acc']*100:.2f}% | {r['final_val_acc']*100:.2f}% |")
-    lines+=["","逐 epoch 曲线见 learning_rate_probe_curves.csv。"]; report="\n".join(lines)+"\n"; (run_root/"learning_rate_probe_report.txt").write_text(report,encoding="utf-8-sig"); print(report,flush=True); print(f"输出目录：{run_root}")
+    lines+=["","See learning_rate_probe_curves.csv for per-epoch curves."]; report="\n".join(lines)+"\n"; (run_root/"learning_rate_probe_report.txt").write_text(report,encoding="utf-8-sig"); print(report,flush=True); print(f"Output directory: {run_root}")
 if __name__=="__main__": main()

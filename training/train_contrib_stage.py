@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""单个模型×融合×条件×fold×seed 的模型内聚合训练阶段。
+"""Training stage for one model x fusion x condition x fold x seed.
 
-batch size 的单位是句子组数。每个句子组包含该句子的全部 subject-person EEG，
-模型内部学习每个 subject-person 的注意力贡献并聚合。
+Batch size is measured in sentence groups. Each sentence group contains all
+subject-person EEG trials for that sentence; the model learns attention
+contributions and aggregates them internally.
 """
 
 from __future__ import annotations
@@ -81,7 +82,7 @@ def cols20():
 def feature_columns_for(frame, strategy):
     all_cols = [c for c in frame.columns if c.startswith("n400_peak_") or c.startswith("n400_trough_") or c.startswith("lpc_peak_") or c.startswith("lpc_trough_")]
     if len(all_cols) != 200:
-        raise ValueError(f"预期200个ERP列，实际{len(all_cols)}")
+        raise ValueError(f"Expected 200 ERP columns, found {len(all_cols)}")
     if strategy == "n400_peak_20":
         return cols20()
     prefix_map = {
@@ -106,7 +107,7 @@ def feature_columns_for(frame, strategy):
         region = strategy.removeprefix("region_drop_")
         if region not in REGION_NAMES: raise ValueError(strategy)
         return [c for c in all_cols if not c.endswith("_" + region)]
-    raise ValueError(f"未知特征策略：{strategy}")
+    raise ValueError(f"Unknown feature strategy: {strategy}")
 
 
 class GroupDataset(Dataset):
@@ -158,7 +159,7 @@ class FusionModel(nn.Module):
             for p in backbone.parameters(): p.requires_grad=False
             layers=getattr(backbone,'encoder',None)
             if layers is None or not hasattr(layers,'layer'):
-                raise RuntimeError(f'{model_name} 无法定位 encoder.layer')
+                raise RuntimeError(f'{model_name}: cannot locate encoder.layer')
             for layer in layers.layer[-2:]:
                 for p in layer.parameters(): p.requires_grad=True
         self.backbone=backbone; self.pooling_mode=POOLING_BY_MODEL[model_name]; hidden=int(self.config.hidden_size)
@@ -189,7 +190,7 @@ class FusionModel(nn.Module):
             last=attention_mask.long().cumsum(dim=1).argmax(dim=1)
             text=out.last_hidden_state[torch.arange(out.last_hidden_state.size(0),device=out.last_hidden_state.device),last]
         else: text=out.last_hidden_state[:,0]
-        # Llama 等模型可能以 bfloat16 输出，而融合头参数是 float32。
+        # Models such as Llama may output bfloat16 while fusion heads use float32.
         text=text.float()
         if self.condition=="text_only": return self.classifier(text),None,None
         eeg,w,stats=self.pool(eeg,trial_mask,self.condition=="aggregate_contrib")
@@ -241,7 +242,7 @@ def load_groups(train_file,val_file,tokenizer,seed,fold,feature_strategy):
     groups=[]
     for sentence,part in df.groupby("Sentence",sort=False):
         labels=part.Score.astype(int).unique()
-        if len(labels)!=1: raise ValueError(f"句子标签不唯一: {sentence}")
+        if len(labels)!=1: raise ValueError(f"Sentence label is not unique: {sentence}")
         enc=tokenizer(sentence,truncation=True,max_length=MAX_LENGTH,return_attention_mask=True)
         groups.append({"sentence":sentence,"label":int(labels[0])-1,"input_ids":enc["input_ids"],"attention_mask":enc["attention_mask"],"eeg":part[cols].to_numpy(np.float32)})
     y=np.array([g["label"] for g in groups])
@@ -256,15 +257,16 @@ def main():
     sd=args.run_root/"training"/tag; sd.mkdir(parents=True,exist_ok=True); sp=sd/"status.json"
     if sp.exists():
         try:
-            if json.loads(sp.read_text(encoding="utf-8-sig")).get("status")=="completed": print(f"已完成，跳过：{tag}"); return
+            if json.loads(sp.read_text(encoding="utf-8-sig")).get("status")=="completed": print(f"Already completed; skipping: {tag}"); return
         except Exception: pass
     model_path=ensure_model(args.model_name); tokenizer=AutoTokenizer.from_pretrained(str(model_path),local_files_only=True,trust_remote_code=True)
     if tokenizer.pad_token_id is None: tokenizer.pad_token=tokenizer.eos_token or tokenizer.unk_token
     train_groups,val_groups,eeg_dim=load_groups(args.train_file,args.val_file,tokenizer,args.fold_seed,args.fold,args.feature_strategy)
     if not torch.cuda.is_available():
         print(
-            "CUDA 初始化失败，已拒绝回退到 CPU。请检查 nvidia-smi、驱动和 CUDA_VISIBLE_DEVICES；"
-            "如确实需要 CPU，请显式删除本保护并另行设置。",
+            "CUDA initialization failed; falling back to CPU is disabled. "
+            "Check nvidia-smi, the driver, and CUDA_VISIBLE_DEVICES. "
+            "If CPU execution is truly required, explicitly remove this guard and configure it separately.",
             flush=True,
         )
         raise SystemExit(86)
@@ -277,9 +279,9 @@ def main():
     head_params=[p for n,p in model.named_parameters() if not n.startswith('backbone.') and p.requires_grad]
     trainable_count=sum(p.numel() for p in trainable)
     total_count=sum(p.numel() for p in model.parameters())
-    print(f"训练设备：{dev}", flush=True)
-    print(f"可训练参数：{trainable_count:,} / {total_count:,} ({trainable_count/max(total_count,1)*100:.2f}%)", flush=True)
-    print(f"微调策略：{model.tuning_policy}", flush=True)
+    print(f"Training device: {dev}", flush=True)
+    print(f"Trainable parameters: {trainable_count:,} / {total_count:,} ({trainable_count/max(total_count,1)*100:.2f}%)", flush=True)
+    print(f"Tuning policy: {model.tuning_policy}", flush=True)
     opt=AdamW([
         {"params":backbone_params,"lr":backbone_lr,"weight_decay":WEIGHT_DECAY_BY_MODEL[args.model_name]},
         {"params":head_params,"lr":head_lr,"weight_decay":WEIGHT_DECAY_BY_MODEL[args.model_name]},
@@ -287,16 +289,16 @@ def main():
     lossfn=nn.CrossEntropyLoss(); pad_id=int(tokenizer.pad_token_id or 0)
     tl=DataLoader(GroupDataset(train_groups),batch_size=args.batch_groups,shuffle=True,collate_fn=lambda b: collate(b,pad_id)); vl=DataLoader(GroupDataset(val_groups),batch_size=args.batch_groups,shuffle=False,collate_fn=lambda b: collate(b,pad_id))
     print(
-        f"训练配置：model={args.model_name}, mode={args.mode}, erp={args.condition}, feature={args.feature_strategy}, "
+        f"Training config: model={args.model_name}, mode={args.mode}, erp={args.condition}, feature={args.feature_strategy}, "
         f"lr={backbone_lr:g}/{head_lr:g}, "
         f"weight_decay={WEIGHT_DECAY_BY_MODEL[args.model_name]:g}, "
-        f"batch={args.batch_groups}(句子组), accum={args.grad_accum}, epochs={args.epochs}, "
+        f"batch={args.batch_groups}(sentence groups), accum={args.grad_accum}, epochs={args.epochs}, "
         f"use_lora={bool(LORA_FLAGS[args.model_name])}, pooling={POOLING_BY_MODEL[args.model_name]}",
         flush=True,
     )
     print(
-        f"数据加载优化：预编码=开启，workers=0(模型内句子组聚合)，"
-        f"pin_memory={dev.type == 'cuda'}；train sentences={len(train_groups)}, "
+        f"Data loading optimization: pre-encoding=on, workers=0 (in-model sentence-group aggregation), "
+        f"pin_memory={dev.type == 'cuda'}; train sentences={len(train_groups)}, "
         f"val sentences={len(val_groups)}, train subjects={sum(len(g['eeg']) for g in train_groups)}, "
         f"val subjects={sum(len(g['eeg']) for g in val_groups)}",
         flush=True,
@@ -323,7 +325,7 @@ def main():
         print(f"[{tag}] epoch={ep}/{args.epochs} train_acc={train_metrics['ACC']*100:.2f}% val_acc={val_metrics['ACC']*100:.2f}%",flush=True)
         if USE_EARLY_STOPPING and ep>=args.early_stop_start_epoch and no_improve_count>=args.patience:
             stopped_ep=ep
-            print(f"早停：从 epoch {args.early_stop_start_epoch} 起，验证集 ACC 已连续 {args.patience} 个 epoch 未提升，停止于 epoch={ep}",flush=True)
+            print(f"Early stopping: validation ACC has not improved for {args.patience} epochs since epoch {args.early_stop_start_epoch}; stopping at epoch={ep}",flush=True)
             break
     model.load_state_dict(state); trainm=evaluate(model,tl,dev); val=evaluate(model,vl,dev)
     result={
@@ -358,6 +360,6 @@ def main():
         "Validation Subject Observations":sum(len(g['eeg']) for g in val_groups),
         "Elapsed Seconds":time.time()-start,
     }
-    atomic_json(sd/"best_result.json",result); atomic_json(sd/"metrics.json",hist); atomic_json(sp,{"status":"completed","stage":tag,"model":args.model_name,"mode":args.mode,"condition":args.condition,"fold_seed":args.fold_seed,"fold":args.fold,"use_lora":bool(LORA_FLAGS[args.model_name]),"best_epoch":best_ep,**best}); print(f"阶段完成：{tag}；最佳 epoch：{best_ep}",flush=True)
+    atomic_json(sd/"best_result.json",result); atomic_json(sd/"metrics.json",hist); atomic_json(sp,{"status":"completed","stage":tag,"model":args.model_name,"mode":args.mode,"condition":args.condition,"fold_seed":args.fold_seed,"fold":args.fold,"use_lora":bool(LORA_FLAGS[args.model_name]),"best_epoch":best_ep,**best}); print(f"Stage completed: {tag}; best epoch: {best_ep}",flush=True)
 
 if __name__=="__main__": main()

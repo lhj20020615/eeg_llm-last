@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""聚合加贡献实验的固定配置（上传版占位符路径）。
+"""Fixed configuration for the aggregation-and-contribution experiment (placeholder paths).
 
-训练包与独立总结包使用完全相同的占位符与解析规则：
-- 所有真实路径默认写成 {{...}} 占位符；
-- 部署时可直接替换占位符，或通过同名环境变量注入真实路径；
-- 相对路径会相对于仓库根目录解析，绝对路径保持原样；
-- 训练端写出目录与总结端读取目录都引用同一个 OUTPUT_ROOT 占位符。
+The training package and standalone summary package use the same placeholders and
+resolution rules:
+- Real paths are represented by {{...}} placeholders by default.
+- Replace a placeholder directly or provide the real path through its environment variable.
+- Relative paths are resolved from the repository root; absolute paths are kept as-is.
+- The training output directory and summary input directory both use OUTPUT_ROOT.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-# 统一的占位符名称：上传代码中只出现这里定义的这一套。
+# Canonical placeholder names used throughout the uploaded code.
 PLACEHOLDER_DATA_ROOT = "{{DATA_ROOT}}"
 PLACEHOLDER_MODEL_ROOT = "{{MODEL_ROOT}}"
 PLACEHOLDER_OUTPUT_ROOT = "{{OUTPUT_ROOT}}"
@@ -35,7 +36,7 @@ PLACEHOLDER_ENV_VARS = {
 
 
 def _resolve_path(name: str, placeholder: str) -> Path:
-    """读取环境变量；未设置时保留原始占位符，不把占位符当作真实目录。"""
+    """Read an environment variable; keep the raw placeholder when it is not configured."""
     raw = os.environ.get(name, placeholder).strip()
     if raw.startswith("{{") and raw.endswith("}}"):
         return Path(raw)
@@ -46,7 +47,7 @@ def _resolve_path(name: str, placeholder: str) -> Path:
 
 
 def require_resolved_paths(named_paths: dict[str, Path]) -> None:
-    """在写文件或读取数据前拒绝未替换的路径占位符。"""
+    """Reject unresolved path placeholders before reading or writing files."""
     unresolved = [
         f"{name}={path}"
         for name, path in named_paths.items()
@@ -55,12 +56,12 @@ def require_resolved_paths(named_paths: dict[str, Path]) -> None:
     if unresolved:
         env_hint = ", ".join(sorted(set(PLACEHOLDER_ENV_VARS.values())))
         raise RuntimeError(
-            "检测到尚未配置的路径占位符：" + "；".join(unresolved)
-            + "。请替换 config.py 中的占位符，或设置环境变量：" + env_hint
+            "Unresolved path placeholders: " + "; ".join(unresolved)
+            + ". Replace the placeholders in config.py or set these environment variables: " + env_hint
         )
 
 
-# 所有需要调用的本地地址集中在这里。替换占位符时请保持训练包与总结包完全一致。
+# Centralized runtime paths. Keep the training and summary configs identical when replacing placeholders.
 DATA_ROOT = _resolve_path("EEG_LLM_DATA_ROOT", PLACEHOLDER_DATA_ROOT)
 MODEL_ROOT = _resolve_path("EEG_LLM_MODEL_ROOT", PLACEHOLDER_MODEL_ROOT)
 OUTPUT_ROOT = _resolve_path("EEG_LLM_OUTPUT_ROOT", PLACEHOLDER_OUTPUT_ROOT)
@@ -72,15 +73,15 @@ DERIVED_DATA_ROOT = _resolve_path(
     "EEG_LLM_DERIVED_DATA_ROOT", PLACEHOLDER_DERIVED_DATA_ROOT
 )
 
-# 训练、学习率探针和总结程序共同引用的输入文件。
+# Input files shared by training, the learning-rate probe, and the summary package.
 TRAIN_REGION200 = DATA_ROOT / "train_region200_subject.xlsx"
 VAL_REGION200 = DATA_ROOT / "VAL_region200_subject.xlsx"
 
-# build_sentence_person_contrib_dataset.py 的输出（由 DERIVED_DATA_ROOT 占位符统一控制）。
+# Outputs of build_sentence_person_contrib_dataset.py, controlled by DERIVED_DATA_ROOT.
 DATASET_PATH = DERIVED_DATA_ROOT / "sentence_person_contrib_dataset.xlsx"
 BUILT_PROFILE_PATH = DERIVED_DATA_ROOT / "sentence_person_contrib_dataset_profile.json"
 
-# 先跑 LoRA 模型，最后跑 BERT/MacBERT last2 微调。
+# Run LoRA models first, then fine-tune the last two layers of BERT/MacBERT.
 MODELS = [
     "RoBERTa",
     "DistilBERTMultilingual",
@@ -119,8 +120,8 @@ EPOCHS = 25
 USE_EARLY_STOPPING = False
 EARLY_STOPPING_START_EPOCH = 10
 EARLY_STOPPING_PATIENCE = 5
-# 这里是句子组数，不是 subject-person 行数。
-# 平均每组约 17 个被试，4 组约 68 个 subject-sentence 观测。
+# This is the number of sentence groups, not the number of subject-person rows.
+# Each group has about 17 subjects, so four groups contain about 68 subject-sentence observations.
 BATCH_SIZE = 4
 ACCUM_STEPS = 1
 MAX_LENGTH = 128

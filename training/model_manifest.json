@@ -1,5 +1,5 @@
 {
-  "experiment": "聚合加贡献",
+  "experiment": "aggregation_and_contribution",
   "data": {
     "rows": 4065,
     "unique_sentences": 240,
@@ -101,7 +101,7 @@
       "train_region200_subject.xlsx",
       "VAL_region200_subject.xlsx"
     ],
-    "note": "训练包和独立总结包均通过 config.py 的同一 DATA_ROOT 占位符读取"
+    "note": "Both training and standalone summary packages read the same DATA_ROOT placeholder from config.py"
   },
   "run_order": [
     "RoBERTa",

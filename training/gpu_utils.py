@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""在导入 torch 之前选择当前空闲显存最大的 NVIDIA GPU。"""
+"""Select the NVIDIA GPU with the most free memory before importing torch."""
 
 from __future__ import annotations
 
@@ -9,18 +9,18 @@ import subprocess
 
 
 def configure_cuda_visible_devices(verbose: bool = True) -> str | None:
-    """设置 CUDA_VISIBLE_DEVICES。
+    """Set CUDA_VISIBLE_DEVICES.
 
-    规则：
-    1. 用户或 PyCharm 已显式设置 CUDA_VISIBLE_DEVICES 时，完全保留；
-    2. 否则调用 nvidia-smi，选择 memory.free 最大的 GPU；
-    3. 空闲显存相同时选择 utilization.gpu 最低的 GPU；
-    4. nvidia-smi 不可用或解析失败时不强行设置，让 CUDA 使用默认设备。
+    Rules:
+    1. Preserve CUDA_VISIBLE_DEVICES when explicitly set by the user or IDE.
+    2. Otherwise call nvidia-smi and choose the GPU with the most free memory.
+    3. Break ties by the lowest utilization.gpu.
+    4. If nvidia-smi is unavailable or cannot be parsed, keep the default CUDA device.
     """
     preset = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
     if preset:
         if verbose:
-            print(f"CUDA 使用手动指定设备：CUDA_VISIBLE_DEVICES={preset}", flush=True)
+            print(f"CUDA device explicitly specified: CUDA_VISIBLE_DEVICES={preset}", flush=True)
         return preset
 
     command = [
@@ -38,13 +38,13 @@ def configure_cuda_visible_devices(verbose: bool = True) -> str | None:
         )
     except (FileNotFoundError, subprocess.SubprocessError, OSError) as error:
         if verbose:
-            print(f"CUDA 自动选择跳过：无法执行 nvidia-smi（{error}）", flush=True)
+            print(f"CUDA auto-selection skipped: cannot run nvidia-smi ({error})", flush=True)
         return None
 
     if result.returncode != 0:
         if verbose:
             message = (result.stderr or result.stdout or "unknown error").strip()
-            print(f"CUDA 自动选择跳过：nvidia-smi 失败（{message}）", flush=True)
+            print(f"CUDA auto-selection skipped: nvidia-smi failed ({message})", flush=True)
         return None
 
     devices = []
@@ -68,7 +68,7 @@ def configure_cuda_visible_devices(verbose: bool = True) -> str | None:
 
     if not devices:
         if verbose:
-            print("CUDA 自动选择跳过：nvidia-smi 没有返回可解析的 GPU", flush=True)
+            print("CUDA auto-selection skipped: nvidia-smi returned no parsable GPU", flush=True)
         return None
 
     selected = max(
@@ -83,10 +83,10 @@ def configure_cuda_visible_devices(verbose: bool = True) -> str | None:
             f"GPU {item['index']}: free={item['free_mib']}MiB/{item['total_mib']}MiB, util={item['utilization']:.0f}%"
             for item in sorted(devices, key=lambda item: item["index"])
         )
-        print(f"CUDA 可用设备：{summary}", flush=True)
+        print(f"Available CUDA devices: {summary}", flush=True)
         print(
-            f"CUDA 自动选择：GPU {selected['index']}（空闲 {selected['free_mib']} MiB），"
-            f"CUDA_VISIBLE_DEVICES={selected_index}",
+            f"CUDA auto-selected GPU {selected['index']} "
+            f"({selected['free_mib']} MiB free), CUDA_VISIBLE_DEVICES={selected_index}",
             flush=True,
         )
     return selected_index

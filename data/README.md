@@ -1,15 +1,15 @@
-# 数据目录
+# Data Directory
 
-本目录包含主实验的两个输入文件：
+This directory contains the two input files for the main experiment:
 
 ```text
 train_region200_subject.xlsx
 VAL_region200_subject.xlsx
 ```
 
-两表合计 4065 行（3243 + 822），每行是一名被试对一个句子的一个有效 EEG 观测；`Score=1/2/3` 对应 LNM/MNM/HNM，A 类异常/字面填充句不进入三分类训练。每表包含 200 个 ERP 特征列，主实验从中选取 20 维 N400 peak（4 个 50 ms 时间 bin × 5 个脑区）。
+The two tables contain 4065 rows in total (3243 + 822). Each row is one valid EEG observation for one subject and one sentence. `Score=1/2/3` corresponds to LNM/MNM/HNM; class-A anomalous/literal fillers are excluded from three-way classification. Each table contains 200 ERP feature columns, and the main experiment uses the 20-dimensional N400 peak feature (4 time bins of 50 ms x 5 scalp regions).
 
-上传版代码不写死本目录路径。训练端与总结端通过 `config.py` 的 `{{DATA_ROOT}}` 占位符或环境变量 `EEG_LLM_DATA_ROOT` 定位数据根目录，再读取 `train_region200_subject.xlsx` 和 `VAL_region200_subject.xlsx`。部署时可将 `{{DATA_ROOT}}` 替换为本目录的真实路径，或设置：
+The uploaded code does not hard-code this directory path. Training and summary resolve the data root through the `{{DATA_ROOT}}` placeholder in `config.py` or the `EEG_LLM_DATA_ROOT` environment variable, then read `train_region200_subject.xlsx` and `VAL_region200_subject.xlsx`. To run, either replace `{{DATA_ROOT}}` with the real path to this directory or set:
 
 ```bash
 export EEG_LLM_DATA_ROOT=/path/to/your/data

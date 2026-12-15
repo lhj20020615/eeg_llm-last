@@ -1,125 +1,126 @@
-﻿聚合加贡献 5 折 × 3 种子实验完整结果报告
-问题回复、实验流程与全部结果表
+Aggregation + Contribution: Complete Results Report for Five Folds x Three Seeds
+Question Responses, Experiment Workflow, and All Result Tables
 
-生成日期：2026-12-12
-结果版本：2026-12-07-v4-correct-pairing
-数据范围：37 名被试、240 个唯一句子、4065 个 subject-sentence 观测
-实验设计：5 折 × seeds 42/43/44，共 15 个 fold-seed 结果
+Generated: 2026-12-12
+Result version: 2026-12-07-v4-correct-pairing
+Data scope: 37 subjects, 240 unique sentences, 4065 subject-sentence observations
+Experiment design: 5 folds x seeds 42/43/44, yielding 15 fold-seed results per cell
 
-说明：
-1. 本文档只记录问题、方法、数值结果和实验流程。
-2. 不写文件目录或绝对路径。
-3. 不加入对结果的额外评价或主观解释。
-
-================================================================================
-目录
-================================================================================
-
-第一部分  问题回复总表（Q1–Q14）
-第二部分  实验数据与标签的完整事实
-第三部分  实验代码和执行流程
-第四部分  全部实验结果表
+Notes:
+1. This document records questions, methods, numerical results, and the experiment workflow only.
+2. It contains no local or absolute file paths.
+3. It adds no extra evaluation or subjective interpretation of the results.
 
 ================================================================================
-第一部分  问题回复总表（Q1–Q14）
+Contents
 ================================================================================
 
-| 编号 | 问题 | 事实回复与结果 |
+Part 1  Summary of Question Responses (Q1-Q14)
+Part 2  Complete Facts on Experimental Data and Labels
+Part 3  Experiment Code and Execution Workflow
+Part 4  All Experimental Result Tables
+
+================================================================================
+Part 1  Summary of Question Responses (Q1-Q14)
+================================================================================
+
+| ID | Question | Factual Response and Result |
 |---|---|---|
-| Q1 | 数据来源、样本单位和数据结构是什么？ | 当前实验数据包含 37 名被试、240 个隐喻句、4065 个有效 subject-sentence 观测。每行代表一名被试对一个句子的一个有效 EEG 试次。训练标签和验证单位是句子。每句包含 14–19 名被试，平均 16.94 名。 |
-| Q2 | 实验材料由什么组成，三类句子怎样平衡？ | 原始材料包含 240 个隐喻句和 120 个异常/字面填充句。240 个隐喻句在句子层面为 LNM 80 句、MNM 80 句、HNM 80 句。当前三分类只使用 240 个隐喻句，A 类不进入训练和验证。 |
-| Q3 | 新颖度标签如何标注，Score 如何编码？ | 标注采用两阶段人工规范化评分：30 名被试列出喻体的来源域属性，选最高频属性；另 30 名独立被试在 7 点量表上评价该属性与隐喻含义的关联共同性。共同性越高，新颖度越低。Score=1/2/3 对应 LNM/MNM/HNM。人工规范化评分均值为 LNM 5.68±0.24、MNM 5.09±0.18、HNM 4.16±0.46。当前数据只保存最终类别，不保存连续评分和切分阈值。 |
-| Q4 | 标签如何与每个被试的 EEG 试次对齐？ | FIF 事件码为 11=LNM、22=MNM、33=HNM、44=A。Epoch_ID 是 FIF 中 1-based 的 epoch 位置。代码按 Subject+Epoch_ID 取出事件码并核对 Condition。当前数据中 Condition 与 Score 不一致 0 行，Condition 与 StimType 不一致 0 行，同一句子多标签 0 句。当前 epoch 为 63 通道、500 Hz、-200 至 1000 ms、基线 -200 至 0 ms。 |
-| Q5 | EEG 如何转换为模型输入？ | 完整 ERP 特征为 200 维：N400 peak 4 个 bin×10 个区域=40 维；N400 trough 4×10=40 维；LPC peak 6×10=60 维；LPC trough 6×10=60 维。区域值先由区域内电极聚合，再按被试 z-score。主实验使用 N400 peak 的 4 个 bin×5 个脑区=20 维。 |
-| Q6 | 数据如何划分，句子和被试是否跨折？ | 全部 240 个句子用于 5 折分层交叉验证，seeds=42/43/44。每个 seed 五折，每折约 192 个训练句和 48 个验证句；每个模型×融合方式共 15 个 fold-seed 结果。同一句子的全部被试试次保持在同一折，同一 37 名被试可跨折出现。无独立测试集。 |
-| Q7 | ERP 条件差异的统计结果是什么？ | 37 名被试、200 维 ERP、三水平重复测量 ANOVA，df=(2,72)。200 个 ANOVA 中原始 p<0.05 共 3 个，200 维 Holm 后 0 个显著。600 个条件配对比较中原始 p<0.05 共 13 个，特征内 Holm 后 4 个，全部 600 次 Holm 后 0 个。 |
-| Q8 | 七个模型采用什么微调方式？ | BERT、MacBERT：冻结 embedding 与前 10 层，只训练最后 2 层和新增头。RoBERTa、DistilBERTMultilingual、GPT2、Meta-Llama-3.2-1B、Qwen3-0.6B：LoRA。LoRA 参数为 r=8、lora_alpha=32、lora_dropout=0、bias=none。 |
-| Q9 | 文本与 ERP 如何融合？ | baseline：文本和 EEG 分别投影后拼接，再由分类器输出。linear_embedding：文本和 EEG 各映射为 256 维，拼接后经过 512→256 的融合 MLP。gated_fusion：文本和 EEG 各映射为 256 维，使用 Sigmoid 向量门控执行 gate×text+(1-gate)×eeg。 |
-| Q10 | 训练目标、优化器和参数是什么？ | 损失为 CrossEntropyLoss；优化器为 AdamW；batch 单位是句子组，默认 4 组，约 68 个 subject-sentence 观测；gradient accumulation=1；最大 25 epochs；早停关闭；梯度裁剪 1.0；无学习率 scheduler；无类别权重。逐模型学习率和 weight decay 见第三部分。 |
-| Q11 | 交叉验证、配对和统计单位是什么？ | 使用 StratifiedKFold，5 折，按 Sentence 分层分组，seeds=42/43/44。每个模型×融合方式得到 5×3=15 个句子级验证结果。4065 行是嵌套于 240 句的重复观测；15 个 fold-seed 结果是重复训练阶段，不是独立数据集。 |
-| Q12 | 报告哪些指标，主要输出表有哪些？ | 总体指标包括 ACC、weighted/macro Precision/Recall/F1；逐类指标包括 LNM/MNM/HNM 的 Precision、Recall、F1、Support、Accuracy_ovr；同时保存 3×3 混淆矩阵和逐 epoch 指标。主要结果表包括总体指标表、逐新颖度指标表、21 组主配对比较、contribution 消融、29 个特征/脑区消融、200 维 ANOVA 和 600 个配对检验。 |
-| Q13 | ERP 条件相对 text-only 的配对、contribution 和消融结果是什么？ | 主实验 21 组 aggregate_contrib vs text-only 配对比较均为 n=15。最佳 cell 为 MacBERT/baseline。aggregate_contrib vs aggregate：ΔACC=-0.97 pp，95% CI=[-2.71,+0.76] pp，dz=-0.310，提升/下降/持平=4/6/5，p_t=0.249868，p_Wilcoxon=0.412691。29 个特征/脑区消融的全部数值见第四部分。 |
-| Q14 | 自动模型选择结果是什么？ | 按 15 个 fold-seed 的平均句子级验证 ACC 选择，最佳 cell 为 MacBERT/baseline：Val ACC=52.50%，Macro F1=0.5107，Weighted F1=0.5107。同分时参考平均 Macro F1。 |
+| Q1 | What are the data source, sampling unit, and data structure? | The current dataset contains 37 subjects, 240 metaphor sentences, and 4065 valid subject-sentence observations. Each row represents one valid EEG trial from one subject on one sentence. The training label and validation unit is the sentence. Each sentence contains 14-19 subjects, mean 16.94. |
+| Q2 | What do the experimental materials contain, and how are the three classes balanced? | The original materials contain 240 metaphor sentences and 120 anomalous/literal filler sentences. At the sentence level, the 240 metaphor sentences comprise 80 LNM, 80 MNM, and 80 HNM. The current three-way classification uses only the 240 metaphor sentences; class A is excluded from training and validation. |
+| Q3 | How are novelty labels annotated, and how is Score encoded? | Annotation uses a two-stage manual norming procedure: 30 subjects listed three source-domain attributes for each vehicle and the most frequent attribute was selected; 30 additional independent raters rated associative commonality between that attribute and the metaphor meaning on a 7-point scale. Higher commonality indicates lower novelty. Score=1/2/3 corresponds to LNM/MNM/HNM. Mean norming scores are LNM 5.68 +/- 0.24, MNM 5.09 +/- 0.18, and HNM 4.16 +/- 0.46. The current data store only the final class, not continuous scores or cutoff thresholds. |
+| Q4 | How are labels aligned with each subject's EEG trials? | FIF event codes are 11=LNM, 22=MNM, 33=HNM, and 44=A. Epoch_ID is the 1-based epoch position in the FIF file. The code retrieves the event code by Subject+Epoch_ID and verifies Condition. In the current data, there are 0 rows with Condition/Score mismatch, 0 rows with Condition/StimType mismatch, and 0 sentences with multiple labels. Epochs have 63 channels, 500 Hz, -200 to 1000 ms, and a -200 to 0 ms baseline. |
+| Q5 | How is EEG converted into model input? | The full ERP representation is 200-dimensional: N400 peak 4 bins x 10 regions = 40; N400 trough 4 x 10 = 40; LPC peak 6 x 10 = 60; LPC trough 6 x 10 = 60. Region values are computed by aggregating electrodes within each region, followed by subject-wise z-scoring. The main experiment uses 4 bins x 5 scalp regions of N400 peak = 20 dimensions. |
+| Q6 | How are data split, and do sentences or subjects cross folds? | All 240 sentences are used in five-fold stratified cross-validation with seeds 42/43/44. Each seed gives five folds, with about 192 training and 48 validation sentences per fold; each model x fusion cell has 15 fold-seed results. All subject trials for the same sentence remain in the same fold, while the same 37 subjects may appear across folds. There is no independent test set. |
+| Q7 | What are the statistical results for ERP condition differences? | Across 37 subjects and 200 ERP features, a three-level repeated-measures ANOVA used df=(2,72). Among 200 ANOVA tests, 3 had raw p<0.05, and 0 remained significant after 200-feature Holm correction. Among 600 condition-pairwise comparisons, 13 had raw p<0.05, 4 passed within-feature Holm correction, and 0 passed Holm correction across all 600 tests. |
+| Q8 | What fine-tuning method is used for the seven models? | BERT and MacBERT freeze the embedding layer and first 10 layers, training only the last 2 layers and new heads. RoBERTa, DistilBERTMultilingual, GPT2, Meta-Llama-3.2-1B, and Qwen3-0.6B use LoRA. LoRA parameters are r=8, lora_alpha=32, lora_dropout=0, bias=none. |
+| Q9 | How are text and ERP fused? | baseline: project text and EEG separately, concatenate, then classify. linear_embedding: map text and EEG to 256 dimensions each, concatenate, and pass through a 512->256 fusion MLP. gated_fusion: map text and EEG to 256 dimensions each and use a Sigmoid vector gate to compute gate x text + (1 - gate) x eeg. |
+| Q10 | What are the training objective, optimizer, and parameters? | Loss is CrossEntropyLoss; optimizer is AdamW; batch size is measured in sentence groups, default 4 groups (about 68 subject-sentence observations); gradient accumulation=1; maximum 25 epochs; early stopping disabled; gradient clipping 1.0; no learning-rate scheduler; no class weights. Per-model learning rates and weight decay are given in Part 3. |
+| Q11 | What are the cross-validation, pairing, and statistical units? | StratifiedKFold is used with 5 folds grouped by Sentence and seeds 42/43/44. Each model x fusion mode yields 5 x 3 = 15 sentence-level validation results. The 4065 rows are repeated observations nested in 240 sentences; the 15 fold-seed results are repeated training stages, not independent datasets. |
+| Q12 | Which metrics are reported, and what are the main output tables? | Overall metrics include ACC and weighted/macro Precision, Recall, and F1. Per-class metrics include Precision, Recall, F1, Support, and Accuracy_ovr for LNM/MNM/HNM. A 3 x 3 confusion matrix and per-epoch metrics are also saved. Main tables include overall metrics, per-novelty metrics, 21 paired comparisons, contribution ablation, 29 feature/region ablations, 200-dimensional ANOVA, and 600 pairwise tests. |
+| Q13 | What are the paired, contribution, and ablation results for ERP conditions relative to text-only? | The 21 main aggregate_contrib vs text_only comparisons each have n=15. The best cell is MacBERT/baseline. For aggregate_contrib vs aggregate: dACC=-0.97 pp, 95% CI=[-2.71,+0.76] pp, dz=-0.310, improved/worse/tied=4/6/5, p_t=0.249868, p_Wilcoxon=0.412691. All 29 feature/region ablation values are in Part 4. |
+| Q14 | What is the automatic model-selection result? | Selection uses mean sentence-level validation ACC across 15 fold-seed runs. The best cell is MacBERT/baseline: Val ACC=52.50%, Macro F1=0.5107, Weighted F1=0.5107. Ties are resolved by mean Macro F1. |
+
 ================================================================================
-第二部分  实验数据与标签的完整事实
+Part 2  Complete Facts on Experimental Data and Labels
 ================================================================================
 
-2.1 数据规模
+2.1 Data Scale
 
-| 项目 | 数值 |
+| Item | Value |
 |---|---:|
-| 隐喻句总数 | 240 |
-| LNM 句子数 | 80 |
-| MNM 句子数 | 80 |
-| HNM 句子数 | 80 |
-| A 类异常/字面填充句 | 120，不进入三分类 |
-| 被试数 | 37 |
-| WMC high | 18 人 |
-| WMC low | 19 人 |
-| 有效 subject-sentence 观测 | 4065 |
-| 每句有效被试数 | 14–19 |
-| 每句平均有效被试数 | 16.94 |
-| 每名被试有效观测数 | 40–120，平均约 109.9 |
-| 语言模态 | written |
-| 句子形式 | A是B，实际均为 4 个汉字 |
+| Total metaphor sentences | 240 |
+| LNM sentences | 80 |
+| MNM sentences | 80 |
+| HNM sentences | 80 |
+| Class-A anomalous/literal fillers | 120, excluded from three-way classification |
+| Subjects | 37 |
+| WMC high | 18 subjects |
+| WMC low | 19 subjects |
+| Valid subject-sentence observations | 4065 |
+| Valid subjects per sentence | 14-19 |
+| Mean valid subjects per sentence | 16.94 |
+| Valid observations per subject | 40-120, mean about 109.9 |
+| Language modality | written |
+| Sentence form | A-is-B, all four Chinese characters |
 
-2.2 当前 5 折 × 3 种子数据划分
+2.2 Current Five-Fold x Three-Seed Data Split
 
-| 项目 | 数值或设置 |
+| Item | Value or Setting |
 |---|---|
-| 参与交叉验证的句子 | 240 |
-| LNM/MNM/HNM 句子数 | 80/80/80 |
-| 折数 | 5 |
-| 随机种子 | 42、43、44 |
-| 每个 seed 的 fold-seed 结果 | 5 |
-| 每个模型×融合方式的全部结果 | 15 |
-| 每折训练句数 | 约 192 |
-| 每折验证句数 | 约 48 |
-| 分组变量 | Sentence |
-| 同一句子的被试和试次是否跨折 | 否 |
-| 同一被试是否可跨折 | 是 |
-| 独立测试集 | 无 |
+| Sentences participating in cross-validation | 240 |
+| LNM/MNM/HNM sentence counts | 80/80/80 |
+| Number of folds | 5 |
+| Random seeds | 42, 43, 44 |
+| Fold-seed results per seed | 5 |
+| All results per model x fusion mode | 15 |
+| Training sentences per fold | about 192 |
+| Validation sentences per fold | about 48 |
+| Grouping variable | Sentence |
+| Do trials of one sentence cross folds? | No |
+| Can one subject cross folds? | Yes |
+| Independent test set | None |
 
-本报告中的全部模型结果、配对比较、contribution 消融、特征/脑区消融和统计表均来自上述 5 折 × 3 seeds 设计。
+All model results, paired comparisons, contribution ablations, feature/region ablations, and statistical tables in this report use the five-fold x three-seed design above.
 
-2.3 类别与事件码
+2.3 Classes and Event Codes
 
-| 类别 | Score | Condition | StimType | FIF 事件码 | 句子数 | 全部行数 |
+| Class | Score | Condition | StimType | FIF Event Code | Sentence Count | Total Rows |
 |---|---:|---|---|---:|---:|---:|
 | LNM | 1 | LNM | LNM | 11 | 80 | 1354 |
 | MNM | 2 | MNM | MNM | 22 | 80 | 1341 |
 | HNM | 3 | HNM | HNM | 33 | 80 | 1370 |
-| A | 无 | A | A | 44 | 120 个原始填充句 | 不进入三分类 |
+| A | None | A | A | 44 | 120 original fillers | Excluded from three-way classification |
 
-2.4 标签构造
+2.4 Label Construction
 
-第一步：30 名被试对每个喻体列出三个来源域属性；统计属性频次并选择最高频属性。
-第二步：另 30 名独立被试在 7 点量表上评价最高频属性与隐喻含义之间的关联共同性：1=完全不常见，7=非常常见。
-第三步：共同性越高，新颖度越低。最终把 240 个隐喻句分为 LNM、MNM、HNM，各 80 句。
-EEG 数据、模型输出和被试在线按键均不参与新颖度类别定义。
+Step 1: 30 subjects listed three source-domain attributes for each vehicle; attribute frequency was counted and the most frequent attribute was selected.
+Step 2: 30 additional independent raters rated associative commonality between the most frequent attribute and the metaphor meaning on a 7-point scale: 1=not common at all, 7=very common.
+Step 3: Higher commonality indicates lower novelty. The 240 metaphor sentences were finally divided into LNM, MNM, and HNM with 80 sentences each.
+EEG data, model outputs, and subjects' online key presses did not participate in defining novelty classes.
 
-2.5 行为数据
+2.5 Behavioral Data
 
-RES.ACC 是被试对“是否有意义”的判断是否正确，不是三分类训练标签。
+RES.ACC indicates whether the subject's meaningfulness judgment was correct; it is not the three-way training label.
 
-| 类别 | 平均行为正确率 | 95% CI |
+| Class | Mean Behavioral Accuracy | 95% CI |
 |---|---:|---:|
-| 总体 | 81.59% | [76.07%, 87.10%] |
+| Overall | 81.59% | [76.07%, 87.10%] |
 | LNM | 88.35% | [83.43%, 93.27%] |
 | MNM | 83.36% | [77.82%, 88.90%] |
 | HNM | 73.49% | [67.04%, 79.94%] |
 
-| 类别 | 平均反应时 | 95% CI |
+| Class | Mean Reaction Time | 95% CI |
 |---|---:|---:|
 | LNM | 645.87 ms | [580.66, 711.08] |
 | MNM | 729.61 ms | [653.05, 806.16] |
 | HNM | 770.78 ms | [691.63, 849.94] |
 
-2.6 EEG 特征
+2.6 EEG Features
 
-十个脑区及电极数：
+Ten scalp regions and electrode counts:
 
-| 区域 | 电极数 |
+| Region | Electrode Count |
 |---|---:|
 | Frontal | 16 |
 | Fronto-central | 6 |
@@ -132,332 +133,335 @@ RES.ACC 是被试对“是否有意义”的判断是否正确，不是三分类
 | Temporo-parietal | 4 |
 | Occipital | 3 |
 
-N400 的 4 个 50 ms bin：300–350、350–400、400–450、450–500 ms。
-LPC 的 6 个 50 ms bin：500–550、550–600、600–650、650–700、700–750、750–800 ms。
+Four 50 ms N400 bins: 300-350, 350-400, 400-450, and 450-500 ms.
+Six 50 ms LPC bins: 500-550, 550-600, 600-650, 650-700, 700-750, and 750-800 ms.
 
-200 维组成：
+Composition of the 200-dimensional representation:
 
-| 成分 | 计算方式 |
+| Component | Calculation |
 |---|---:|
-| N400 peak | 4 bin×10 区域=40 |
-| N400 trough | 4 bin×10 区域=40 |
-| LPC peak | 6 bin×10 区域=60 |
-| LPC trough | 6 bin×10 区域=60 |
-| 合计 | 200 |
+| N400 peak | 4 bins x 10 regions = 40 |
+| N400 trough | 4 bins x 10 regions = 40 |
+| LPC peak | 6 bins x 10 regions = 60 |
+| LPC trough | 6 bins x 10 regions = 60 |
+| Total | 200 |
 
-Peak：先对每个电极在时间窗内取最大值，再对区域内电极取平均。
-Trough：先对每个电极在时间窗内取最小值，再对区域内电极取平均。
-所有 200 维特征按被试做 z-score。
+Peak: take the maximum within the time window for each electrode, then average electrodes within the region.
+Trough: take the minimum within the time window for each electrode, then average electrodes within the region.
+All 200 features are z-scored per subject.
 
-主实验 20 维：N400 peak 的 4 个 bin×5 个脑区：
-Fronto-temporal、Temporal、Parieto-occipital、Temporo-parietal、Occipital。
+Main experiment 20D features: 4 bins x 5 scalp regions of N400 peak:
+Fronto-temporal, Temporal, Parieto-occipital, Temporo-parietal, and Occipital.
+
 ================================================================================
-第三部分  实验代码和执行流程
+Part 3  Experiment Code and Execution Workflow
 ================================================================================
 
-3.1 固定实验配置
+3.1 Fixed Experiment Configuration
 
-| 项目 | 配置 |
+| Item | Setting |
 |---|---|
-| 主特征 | n400_peak_20 |
-| 融合方式 | baseline、linear_embedding、gated_fusion |
-| 交叉验证 | 5 折 StratifiedKFold |
-| 分组变量 | Sentence |
-| 随机种子 | 42、43、44 |
-| 最大 epoch | 25 |
-| 早停 | 关闭 |
-| batch 单位 | 句子组 |
-| batch groups | 4 |
-| 每批约含 subject-sentence 观测 | 68 |
-| gradient accumulation | 1 |
-| 损失函数 | CrossEntropyLoss |
-| 优化器 | AdamW |
-| 梯度裁剪 | 1.0 |
-| 类别权重 | 无 |
-| 学习率 scheduler | 无 |
+| Main feature | n400_peak_20 |
+| Fusion modes | baseline, linear_embedding, gated_fusion |
+| Cross-validation | Five-fold StratifiedKFold |
+| Grouping variable | Sentence |
+| Random seeds | 42, 43, 44 |
+| Maximum epochs | 25 |
+| Early stopping | Disabled |
+| Batch unit | Sentence groups |
+| Batch groups | 4 |
+| Approximate subject-sentence observations per batch | 68 |
+| Gradient accumulation | 1 |
+| Loss function | CrossEntropyLoss |
+| Optimizer | AdamW |
+| Gradient clipping | 1.0 |
+| Class weights | None |
+| Learning-rate scheduler | None |
 
-3.2 模型顺序与微调参数
+3.2 Model Order and Fine-Tuning Parameters
 
-执行顺序：RoBERTa、DistilBERTMultilingual、GPT2、Meta-Llama-3.2-1B、Qwen3-0.6B、BERT、MacBERT。
+Execution order: RoBERTa, DistilBERTMultilingual, GPT2, Meta-Llama-3.2-1B, Qwen3-0.6B, BERT, MacBERT.
 
-| 模型 | 微调策略 | backbone LR | head LR | weight decay | 文本池化 |
+| Model | Tuning Strategy | backbone LR | head LR | weight decay | Text Pooling |
 |---|---|---:|---:|---:|---|
-| BERT | 最后两层部分微调 | 2e-6 | 6e-5 | 0.05 | first_token |
-| MacBERT | 最后两层部分微调 | 3e-6 | 6e-5 | 0.05 | first_token |
+| BERT | Last two layers partially fine-tuned | 2e-6 | 6e-5 | 0.05 | first_token |
+| MacBERT | Last two layers partially fine-tuned | 3e-6 | 6e-5 | 0.05 | first_token |
 | RoBERTa | LoRA | 3e-5 | 3e-5 | 0.05 | first_token |
 | DistilBERTMultilingual | LoRA | 2e-5 | 2e-5 | 0.05 | first_token |
 | GPT2 | LoRA | 5e-6 | 5e-6 | 0.02 | last_token |
 | Meta-Llama-3.2-1B | LoRA | 5e-6 | 5e-6 | 0.02 | last_token |
 | Qwen3-0.6B | LoRA | 5e-5 | 5e-5 | 0.02 | last_token |
 
-LoRA 目标模块：
+LoRA target modules:
 
-| 模型 | 目标模块 |
+| Model | Target Modules |
 |---|---|
-| RoBERTa | query、key、value |
-| DistilBERTMultilingual | q_lin、k_lin、v_lin |
+| RoBERTa | query, key, value |
+| DistilBERTMultilingual | q_lin, k_lin, v_lin |
 | GPT2 | c_attn |
-| Meta-Llama-3.2-1B | q_proj、k_proj、v_proj、o_proj、gate_proj、up_proj、down_proj |
-| Qwen3-0.6B | q_proj、k_proj、v_proj、o_proj |
+| Meta-Llama-3.2-1B | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
+| Qwen3-0.6B | q_proj, k_proj, v_proj, o_proj |
 
-BERT/MacBERT：backbone 全部冻结后，仅解冻 encoder.layer 的最后两层；EEG 池化层、融合层和分类头训练。
+BERT/MacBERT: freeze the entire backbone, then unfreeze only the last two encoder.layer blocks; EEG pooling, fusion, and classification heads are trained.
 
-3.3 数据读取
+3.3 Data Loading
 
-单个训练阶段执行以下步骤：
+Each training stage performs the following steps:
 
-1. 读取训练表与验证表。
-2. 纵向合并。
-3. 按当前 feature strategy 取出 ERP 特征列。
-4. 只保留 Score 为 1、2、3 的行。
-5. 去除 Sentence、Score 和当前特征列缺失的行。
-6. 将 Sentence 转为字符串。
-7. 按 Sentence 分组。
-8. 检查每组 Score 是否唯一。
-9. Score 1/2/3 转为分类索引 0/1/2。
-10. 用当前模型 tokenizer 编码句子，max_length=128。
-11. 将同一句子的所有 subject-person EEG 堆叠为矩阵。
+1. Read the training and validation tables.
+2. Vertically concatenate them.
+3. Select the ERP feature columns for the current feature strategy.
+4. Keep only rows with Score 1, 2, or 3.
+5. Drop rows missing Sentence, Score, or any selected feature.
+6. Convert Sentence to string.
+7. Group by Sentence.
+8. Verify that each group has a unique Score.
+9. Map Score 1/2/3 to class indices 0/1/2.
+10. Tokenize sentences with the current model tokenizer, max_length=128.
+11. Stack all subject-person EEG rows for the same sentence into a matrix.
 
-3.4 分组和交叉验证
+3.4 Grouping and Cross-Validation
 
-1. 对 240 个句子取标签向量。
-2. 使用 StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)。
-3. 选择当前 fold。
-4. 训练集约 192 句，验证集约 48 句。
-5. 同一句子的全部被试和试次保持在同一个 fold。
-6. 每个 seed 重新生成一次五折划分。
-7. seeds 42、43、44 共形成 15 个 fold-seed 结果。
+1. Build the label vector for the 240 sentences.
+2. Use StratifiedKFold(n_splits=5, shuffle=True, random_state=seed).
+3. Select the current fold.
+4. Training split has about 192 sentences; validation split has about 48.
+5. All subjects and trials of one sentence stay in the same fold.
+6. Generate a new five-fold split for each seed.
+7. Seeds 42, 43, and 44 yield 15 fold-seed results.
 
-3.5 batch 构造
+3.5 Batch Construction
 
-1. batch 取 4 个句子组。
-2. 文本按 batch 内最大 token 长度 padding。
-3. EEG 按 batch 内最大被试数 padding。
-4. attention_mask 标记有效文本 token。
-5. trial_mask 标记有效 subject-person EEG。
-6. 标签转为 tensor。
-7. 每句仅对应一个三分类标签。
+1. Each batch contains 4 sentence groups.
+2. Pad text to the maximum token length in the batch.
+3. Pad EEG to the maximum number of subjects in the batch.
+4. attention_mask marks valid text tokens.
+5. trial_mask marks valid subject-person EEG rows.
+6. Convert labels to tensors.
+7. Each sentence has exactly one three-way label.
 
-3.6 模型内 EEG 编码与注意力聚合
+3.6 In-Model EEG Encoding and Attention Aggregation
 
-对句子 s 的 n_s 个有效 subject-person EEG：
+For the n_s valid subject-person EEG rows of sentence s:
 
-x_i ∈ R^d
+x_i in R^d
 
-Encoder：
-Linear(d→64)
+Encoder:
+Linear(d -> 64)
 LayerNorm
 GELU
 Dropout(0.1)
-Linear(64→64)
+Linear(64 -> 64)
 GELU
 
-h_i=Encoder(x_i)
+h_i = Encoder(x_i)
 
-注意力分数：
-e_i=Score(h_i)
+Attention score:
+e_i = Score(h_i)
 
-掩码 softmax：
-w_i=exp(e_i)/Σ_j exp(e_j)
+Masked softmax:
+w_i = exp(e_i) / sum_j exp(e_j)
 
-纯聚合：
-z=Σ_i w_i h_i
+Aggregate-only representation:
+z = sum_i w_i h_i
 
-3.7 contribution 计算
+3.7 Contribution Calculation
 
-均匀权重：
-u_i=1/n_s
+Uniform weight:
+u_i = 1 / n_s
 
-贡献偏移：
-c=Σ_i(w_i-u_i)h_i
+Contribution deviation:
+c = sum_i (w_i - u_i) h_i
 
-熵：
-H=-Σ_i w_i log(w_i)
+Entropy:
+H = -sum_i w_i log(w_i)
 
-统计量：
-entropy_over_n=H/n_s
-max_excess=max_i(w_i)-1/n_s
-weight_sd=sqrt(Σ_i w_i^2-1/n_s)
+Statistics:
+entropy_over_n = H / n_s
+max_excess = max_i(w_i) - 1 / n_s
+weight_sd = sqrt(sum_i w_i^2 - 1 / n_s)
 
-贡献重编码：
-q=[z;c;entropy_over_n;max_excess;weight_sd]
-r=MLP(2×64+3→64)
+Contribution re-encoding:
+q = [z; c; entropy_over_n; max_excess; weight_sd]
+r = MLP(2 x 64 + 3 -> 64)
 
-aggregate 使用 z 作为 EEG 表征。
-aggregate_contrib 使用 r 作为 EEG 表征。
+aggregate uses z as the EEG representation.
+aggregate_contrib uses r as the EEG representation.
 
-3.8 三种融合结构
+3.8 Three Fusion Structures
 
-baseline：
-text_proj=Linear(hidden→hidden)→Tanh→Dropout
-eeg_proj=Linear(64→hidden)
-classification=Linear(2×hidden→3)
+baseline:
+text_proj = Linear(hidden -> hidden) -> Tanh -> Dropout
+eeg_proj = Linear(64 -> hidden)
+classification = Linear(2 x hidden -> 3)
 
-linear_embedding：
-text 和 EEG 各映射为 256 维；
-拼接后过 Linear(512→256)→LayerNorm→GELU→Dropout；
-classification=Linear(256→3)。
+linear_embedding:
+Project text and EEG to 256 dimensions each.
+Concatenate, then apply Linear(512 -> 256) -> LayerNorm -> GELU -> Dropout.
+classification = Linear(256 -> 3).
 
-gated_fusion：
-text 和 EEG 各映射为 256 维；
-gate=Linear(512→256)→Sigmoid；
-fused=gate×text+(1-gate)×eeg；
-classification=Linear(256→3)。
-3.9 前向传播
+gated_fusion:
+Project text and EEG to 256 dimensions each.
+gate = Linear(512 -> 256) -> Sigmoid
+fused = gate x text + (1 - gate) x eeg
+classification = Linear(256 -> 3).
 
-1. 文本输入 backbone。
-2. first_token 模型取第 0 个 token；last_token 模型取最后一个非 padding token。
-3. 文本 hidden state 转为 float32。
-4. text_only 直接由 Linear(hidden→3) 输出。
-5. 非 text_only 对句子内 EEG 执行注意力聚合或 contribution 重编码。
-6. 按 baseline、linear_embedding 或 gated_fusion 融合。
-7. 输出句子级三分类 logits。
+3.9 Forward Pass
 
-3.10 训练循环
+1. Feed text into the backbone.
+2. first_token models take token 0; last_token models take the last non-padding token.
+3. Convert the text hidden state to float32.
+4. text_only outputs logits directly through Linear(hidden -> 3).
+5. Non-text-only conditions perform attention aggregation or contribution re-encoding over all EEG rows for the sentence.
+6. Fuse by baseline, linear_embedding, or gated_fusion.
+7. Output sentence-level three-way classification logits.
 
-每个 epoch：
+3.10 Training Loop
 
-1. 设置 model.train()。
-2. 取一个句子组 batch。
-3. 数据移到 GPU。
-4. 前向传播。
-5. CrossEntropyLoss。
-6. 反向传播。
-7. 按 grad_accum 累积。
-8. 梯度裁剪 max_norm=1.0。
-9. AdamW 更新。
-10. 清空梯度。
-11. 在训练集评估。
-12. 在验证集评估。
-13. 保存当前 epoch 的 train/val 指标。
-14. 验证 ACC 刷新时保存最佳模型状态。
+For each epoch:
 
-训练结束后载入验证 ACC 最佳 epoch 的模型状态，重新计算 Train 和 Validation 指标，写入 best_result。
+1. Set model.train().
+2. Take one batch of sentence groups.
+3. Move data to GPU.
+4. Forward pass.
+5. Compute CrossEntropyLoss.
+6. Backpropagate.
+7. Accumulate according to grad_accum.
+8. Clip gradients with max_norm=1.0.
+9. Update with AdamW.
+10. Clear gradients.
+11. Evaluate on the training set.
+12. Evaluate on the validation set.
+13. Save train/val metrics for the current epoch.
+14. Save the best model state whenever validation ACC improves.
 
-3.11 评价指标
+After training, load the model state from the epoch with the best validation ACC, recompute Train and Validation metrics, and write best_result.
 
-ACC=正确句子数/验证句子数。
-Precision_c=TP_c/(TP_c+FP_c)
-Recall_c=TP_c/(TP_c+FN_c)
-F1_c=2×Precision_c×Recall_c/(Precision_c+Recall_c)
+3.11 Evaluation Metrics
 
-Macro：LNM/MNM/HNM 三类指标不加权平均。
-Weighted：按类别 support 加权平均。
-Gap=Val ACC-Train ACC。
-Accuracy_ovr：该类别对 rest 的 (TP+TN)/N。
-ConfusionMatrix：3×3，行是真实类，列是预测类，顺序为 LNM、MNM、HNM。
+ACC = correct sentences / validation sentences.
+Precision_c = TP_c / (TP_c + FP_c)
+Recall_c = TP_c / (TP_c + FN_c)
+F1_c = 2 x Precision_c x Recall_c / (Precision_c + Recall_c)
 
-3.12 主实验和选择流程
+Macro: unweighted mean of LNM/MNM/HNM metrics.
+Weighted: mean weighted by class support.
+Gap = Val ACC - Train ACC.
+Accuracy_ovr: (TP + TN) / N for that class versus the rest.
+ConfusionMatrix: 3 x 3; rows are true classes, columns are predicted classes, ordered LNM, MNM, HNM.
 
-主实验对每个模型运行四个 cell：
+3.12 Main Experiment and Selection Procedure
+
+The main experiment runs four cells per model:
 text_only/baseline
 aggregate_contrib/baseline
 aggregate_contrib/linear_embedding
 aggregate_contrib/gated_fusion
 
-主实验阶段数：
-7 模型×4 cell×15 fold-seed=420。
+Number of main-experiment stages:
+7 models x 4 cells x 15 fold-seed = 420.
 
-初始选择：
-在 21 个 aggregate_contrib cell 中，按 15 个 fold-seed 平均验证 ACC 选最高者；同分按平均 Macro F1。
-选定最佳 cell：MacBERT/baseline。
+Initial selection:
+Among the 21 aggregate_contrib cells, select the highest mean validation ACC across 15 fold-seed runs; break ties by mean Macro F1.
+Selected best cell: MacBERT/baseline.
 
-3.13 contribution 消融
+3.13 Contribution Ablation
 
-对最佳 cell 运行 aggregate：
-1 个 cell×15 fold-seed=15 个阶段。
-配对键为 model+mode+feature+seed+fold。
-aggregate_contrib 与 aggregate 的唯一差别为是否使用 contribution 重编码。
+Run aggregate for the best cell:
+1 cell x 15 fold-seed = 15 stages.
+Pairing key: model+mode+feature+seed+fold.
+The only difference between aggregate_contrib and aggregate is whether contribution re-encoding is used.
 
-3.14 特征与脑区消融
+3.14 Feature and Scalp-Region Ablations
 
-对最佳 cell 运行 29 个策略：
-9 个 ERP 组成策略
-10 个 region-only
-10 个 region-drop
+Run 29 strategies for the best cell:
+9 ERP composition strategies
+10 region-only strategies
+10 region-drop strategies
 
-每个策略 15 个 fold-seed。
-阶段数：
-29×15=435。
+Each strategy has 15 fold-seed runs.
+Stages:
+29 x 15 = 435.
 
-全流程阶段数：
-主实验 420 + aggregate 对照 15 + 特征/脑区消融 435 = 870。
+Total workflow stages:
+main experiment 420 + aggregate control 15 + feature/region ablations 435 = 870.
 
-3.15 主配对统计
+3.15 Main Paired Statistics
 
-aggregate_contrib 与 text_only 按 seed 和 fold 配对：
+Pair aggregate_contrib with text_only by seed and fold:
 
-d_i=ACC_erp,i-ACC_text,i
+d_i = ACC_erp,i - ACC_text,i
 
-统计输出：
+Statistical outputs:
 mean delta
 median delta
 95% CI
 Cohen dz
-positive/negative/zero
+positive/negative/zero counts
 paired t-test p
 Wilcoxon signed-rank p
 
-主实验：
-7 模型×3 融合=21 组比较。
-每组 n=15。
-p 为原始 p，不进行跨 21 组校正。
+Main experiment:
+7 models x 3 fusion modes = 21 comparisons.
+Each comparison has n=15.
+p-values are raw and are not corrected across the 21 comparisons.
 
-3.16 消融配对统计
+3.16 Ablation Paired Statistics
 
-每个消融策略与主 20D 参照按 model+mode+seed+fold 配对：
+Pair each ablation strategy with the main 20D reference by model+mode+seed+fold:
 
-d_i=ACC_strategy,i-ACC_20D,i
+d_i = ACC_strategy,i - ACC_20D,i
 
-输出 mean delta、95% CI、dz、正/负/零、p_t、p_Wilcoxon。
-29 个策略各 n=15。
+Outputs: mean delta, 95% CI, dz, positive/negative/zero counts, p_t, and p_Wilcoxon.
+Each of the 29 strategies has n=15.
 
-3.17 Q7 ERP 统计流程
+3.17 Q7 ERP Statistical Workflow
 
-1. 合并训练与验证特征表。
-2. 只保留 LNM/MNM/HNM。
-3. 对每个 Subject×Condition 的每个特征跨全部试次求均值。
-4. 只保留具有三个条件的被试。
-5. 对 200 个特征逐一执行单因素重复测量 ANOVA。
-6. 输出 F、Num DF、Den DF、p_raw、partial eta²、N_subjects。
-7. partial eta²=F×df1/(F×df1+df2)。
-8. 对每个特征的 LNM-MNM、LNM-HNM、MNM-HNM 做配对 t 检验。
-9. 每个特征内部三个 posthoc p 做 Holm。
-10. 200 个 ANOVA p 做跨特征 Holm。
-11. 600 个 posthoc p 再做全局 Holm。
-12. 对每个配对差异计算均值差、95% CI 和 dz。
+1. Combine training and validation feature tables.
+2. Keep only LNM/MNM/HNM.
+3. Average every feature across all trials for each Subject x Condition.
+4. Keep only subjects with all three conditions.
+5. Run one-way repeated-measures ANOVA for each of the 200 features.
+6. Output F, Num DF, Den DF, p_raw, partial eta^2, and N_subjects.
+7. partial eta^2 = F x df1 / (F x df1 + df2).
+8. Run paired t-tests for LNM-MNM, LNM-HNM, and MNM-HNM within each feature.
+9. Apply Holm correction to the three post-hoc p-values within each feature.
+10. Apply Holm correction across 200 ANOVA p-values.
+11. Apply global Holm correction across all 600 post-hoc p-values.
+12. Compute mean difference, 95% CI, and dz for each paired difference.
 
-3.18 自动汇总流程
+3.18 Automatic Summary Workflow
 
-1. 扫描全部 best_result。
-2. 解析六段式阶段名。
-3. 按 model+mode+condition+feature+seed+fold 去重，保留最新记录。
-4. 汇总总体指标。
-5. 汇总逐新颖度指标。
-6. 生成 21 组主配对比较。
-7. 选择最佳 aggregate_contrib cell。
-8. 汇总 aggregate vs aggregate_contrib。
-9. 汇总 29 个特征/脑区消融。
-10. 执行 ERP ANOVA 和后分析。
-11. 生成总体表、逐新颖度长表与宽表、配对表和消融表。
-12. 自动选择并保存最终 cell。
+1. Scan all best_result files.
+2. Parse six-part stage names.
+3. Deduplicate by model+mode+condition+feature+seed+fold, keeping the latest record.
+4. Summarize overall metrics.
+5. Summarize per-novelty metrics.
+6. Generate 21 main paired comparisons.
+7. Select the best aggregate_contrib cell.
+8. Summarize aggregate vs aggregate_contrib.
+9. Summarize 29 feature/region ablations.
+10. Run ERP ANOVA and post-hoc analyses.
+11. Generate overall tables, per-novelty long/wide tables, paired tables, and ablation tables.
+12. Automatically select and save the final cell.
 
-3.19 输出内容
+3.19 Output Contents
 
-单阶段输出：
-status、best_result、metrics、epochs/epoch_XXX。
+Single-stage outputs:
+status, best_result, metrics, epochs/epoch_XXX.
 
-汇总输出：
-总体指标表、逐新颖度均值表、逐新颖度宽表、21 组主配对比较、aggregate vs aggregate_contrib、29 个消融比较、200 维 ANOVA、600 个 posthoc、自动模型选择结果。
+Summary outputs:
+overall metrics table, per-novelty mean table, per-novelty wide tables, 21 main paired comparisons, aggregate vs aggregate_contrib, 29 ablation comparisons, 200-dimensional ANOVA, 600 post-hoc tests, and automatic model-selection results.
 
 ================================================================================
-第四部分  全部实验结果表
+Part 4  All Experimental Result Tables
+================================================================================
 ================================================================================
 
-4.1 模型×条件×融合方式：验证集总体指标
-一、模型 × 条件 × 融合方式：验证集总体指标
+4.1 Model x Condition x Fusion: Validation Overall Metrics
+1. Model x Condition x Fusion: Validation Overall Metrics
 ====================================================================================================
-模型                         条件/融合                          n   Val ACC       SD  Train ACC      Gap   MacroF1  WeightF1   Epoch中位
+Model                        Condition/Fusion                  n   Val ACC       SD  Train ACC      Gap   MacroF1  WeightF1   Median Epoch
 --------------------------------------------------------------------------------------------------------------------------------
 BERT                       text_only                     15    47.36%    5.37%     62.08%  -14.72%    0.4643    0.4643      14.0
 BERT                       aggregate_contrib:baseline    15    50.28%    4.72%     79.38%  -29.10%    0.4920    0.4920      12.0
@@ -491,12 +495,12 @@ RoBERTa                    aggregate_contrib:linear_embedding  15    49.86%    4
 ====================================================================================================
 
 ====================================================================================================
-4.2 逐新颖度指标：均值
+4.2 Per-Novelty Metrics: Means
 ====================================================================================================
 
-二、逐新颖度指标：均值
+2. Per-Novelty Metrics: Means
 ====================================================================================================
-模型                         条件/融合                          n   LNM F1   MNM F1   HNM F1           LNM P/R           MNM P/R           HNM P/R
+Model                        Condition/Fusion                  n   LNM F1   MNM F1   HNM F1           LNM P/R           MNM P/R           HNM P/R
 --------------------------------------------------------------------------------------------------------------------------------------------
 BERT                       text_only                     15   0.5148   0.4213   0.4568       0.483/0.567       0.443/0.417       0.498/0.438
 BERT                       aggregate_contrib:baseline    15   0.5238   0.4529   0.4993       0.499/0.588       0.497/0.446       0.553/0.475
@@ -530,13 +534,13 @@ RoBERTa                    aggregate_contrib:linear_embedding  15   0.5008   0.4
 ====================================================================================================
 
 ====================================================================================================
-4.3 aggregate_contrib 相对 text_only 的配对比较
+4.3 Paired Comparisons: aggregate_contrib vs text_only
 ====================================================================================================
 
-三、aggregate_contrib 相对 text_only 的配对比较
+3. Paired Comparisons: aggregate_contrib vs text_only
 ====================================================================================================
-ACC 差值 = aggregate_contrib - text_only；p 为原始 p。
-模型                         融合方式                   n      ΔACC                   95% CI       dz      正/负/零          p_t   p_Wilcoxon
+ACC difference = aggregate_contrib - text_only; p denotes the raw p-value.
+Model                        Fusion Mode                n      dACC                   95% CI       dz      Pos/Neg/Zero      p_t   p_Wilcoxon
 ------------------------------------------------------------------------------------------------------------------------------------
 RoBERTa                    baseline              15    +2.78pp        [-0.00, +5.56] pp    0.553  9/ 3/ 3    0.0502163    0.0591503
 RoBERTa                    linear_embedding      15    +1.39pp        [-1.62, +4.40] pp    0.255  9/ 4/ 2     0.339234     0.439945
@@ -563,29 +567,29 @@ MacBERT                    gated_fusion          15    +0.83pp        [-1.38, +3
 ====================================================================================================
 
 ====================================================================================================
-4.4 最佳 cell 与 contribution 消融
+4.4 Best Cell and Contribution Ablation
 ====================================================================================================
 
-四、最佳 aggregate_contrib cell
+4. Best aggregate_contrib Cell
 ====================================================================================================
-MacBERT / baseline：Val ACC=52.50%，Macro F1=0.5107，Weighted F1=0.5107
+MacBERT / baseline: Val ACC=52.50%, Macro F1=0.5107, Weighted F1=0.5107
 
-贡献统计均值：entropy/n=0.1670，max_excess=0.0112，weight_sd=0.0239
-
-====================================================================================================
-五、最佳 cell：aggregate_contrib 相对 aggregate
-====================================================================================================
-ΔACC=-0.97 pp，95% CI=[-2.71, +0.76] pp，dz=-0.310，提升/下降/持平=4/6/5，p_t=0.249868，p_Wilcoxon=0.412691
+Mean contribution statistics: entropy/n=0.1670, max_excess=0.0112, weight_sd=0.0239
 
 ====================================================================================================
+5. Best Cell: aggregate_contrib vs aggregate
+====================================================================================================
+dACC=-0.97 pp, 95% CI=[-2.71, +0.76] pp, dz=-0.310, improved/worse/tied=4/6/5, p_t=0.249868, p_Wilcoxon=0.412691
 
 ====================================================================================================
-4.5 最佳 cell 特征与脑区消融（相对主 20D）
+
+====================================================================================================
+4.5 Best-Cell Feature and Scalp-Region Ablations (Relative to Main 20D)
 ====================================================================================================
 
-六、最佳 cell 特征与脑区消融：相对主 20D 特征
+6. Best-Cell Feature and Scalp-Region Ablations: Relative to Main 20D Features
 ====================================================================================================
-特征策略                                       n   Val ACC   MacroF1  WeightF1      ΔACC      正/负/零          p_t   p_Wilcoxon
+Feature Strategy                               n   Val ACC   MacroF1  WeightF1      dACC      Pos/Neg/Zero      p_t   p_Wilcoxon
 -------------------------------------------------------------------------------------------------------------------------
 region_only_Temporal                      15    51.94%    0.5019    0.5019    -0.56pp  4/ 7/ 4     0.581627      0.59169
 lpc_peak                                  15    51.81%    0.4938    0.4938    -0.69pp  5/ 6/ 4     0.641979     0.474716
@@ -620,7 +624,7 @@ region_drop_Temporal                      15    48.33%    0.4517    0.4517    -4
 ====================================================================================================
 
 ====================================================================================================
-4.6 逐新颖度宽表：每类 Support、Precision、Recall、F1、Accuracy_ovr 与总体指标均值/SD
+4.6 Per-Novelty Wide Tables: Support, Precision, Recall, F1, Accuracy_ovr per Class and Overall Mean/SD
 ====================================================================================================
 
                  model             mode         condition              feature_strategy  n  ACC_mean   ACC_sd  Precision_weighted_mean  Precision_weighted_sd  Recall_weighted_mean  Recall_weighted_sd  F1_weighted_mean  F1_weighted_sd  Precision_macro_mean  Precision_macro_sd  Recall_macro_mean  Recall_macro_sd  F1_macro_mean  F1_macro_sd  Precision_LNM_mean  Precision_LNM_sd  Recall_LNM_mean  Recall_LNM_sd  F1_LNM_mean  F1_LNM_sd  Support_LNM_mean  Support_LNM_sd  Accuracy_ovr_LNM_mean  Accuracy_ovr_LNM_sd  Precision_MNM_mean  Precision_MNM_sd  Recall_MNM_mean  Recall_MNM_sd  F1_MNM_mean  F1_MNM_sd  Support_MNM_mean  Support_MNM_sd  Accuracy_ovr_MNM_mean  Accuracy_ovr_MNM_sd  Precision_HNM_mean  Precision_HNM_sd  Recall_HNM_mean  Recall_HNM_sd  F1_HNM_mean  F1_HNM_sd  Support_HNM_mean  Support_HNM_sd  Accuracy_ovr_HNM_mean  Accuracy_ovr_HNM_sd
@@ -686,11 +690,11 @@ DistilBERTMultilingual linear_embedding aggregate_contrib                  n400_
 
 
 
-4.7a Q7 ANOVA 原始 p<0.05 的 3 个特征
+4.7a Q7 ANOVA Features with Raw p<0.05 (3 Features)
 
 
 
-| 特征 | F | p_raw | partial eta² | Holm_200 |
+| Feature | F | p_raw | partial_eta2 | Holm_200 |
 
 |---|---:|---:|---:|---:|
 
@@ -702,11 +706,11 @@ DistilBERTMultilingual linear_embedding aggregate_contrib                  n400_
 
 
 
-4.7b Q7 通过特征内 Holm 的 4 条配对差异
+4.7b Q7 Pairwise Differences Passing Within-Feature Holm (4 Entries)
 
 
 
-| 特征 | 比较 | 平均差（z） | 95% CI | dz | p_raw | Holm_特征内 | Holm_600 |
+| Feature | Comparison | Mean Difference (z) | 95% CI | dz | p_raw | Holm_Within_Feature | Holm_600 |
 
 |---|---|---:|---:|---:|---:|---:|---:|
 
@@ -721,12 +725,12 @@ DistilBERTMultilingual linear_embedding aggregate_contrib                  n400_
 
 
 ====================================================================================================
-4.7 Q7 全部 200 维重复测量 ANOVA
+4.7 Q7 Repeated-Measures ANOVA for All 200 Features
 ====================================================================================================
 
-37 名被试；Num DF=2；Den DF=72；Holm_200 为 200 个 ANOVA 的 Holm 校正。
+37 subjects; Num DF=2; Den DF=72; Holm_200 is the Holm correction across the 200 ANOVA tests.
 
-| 特征 | F | NumDF | DenDF | p_raw | Holm_200 | partial_eta2 | N |
+| Feature | F | NumDF | DenDF | p_raw | Holm_200 | partial_eta2 | N |
 |---|---|---|---|---|---|---|---|
 | n400_peak_300-350ms_Frontal | 1.5059121 | 2 | 72 | 0.22871766 | 1 | 0.040151325 | 37 |
 | n400_peak_300-350ms_Fronto-central | 1.9001275 | 2 | 72 | 0.15697333 | 1 | 0.050135122 | 37 |
@@ -930,10 +934,10 @@ DistilBERTMultilingual linear_embedding aggregate_contrib                  n400_
 | lpc_trough_750-800ms_Occipital | 0.73494309 | 2 | 72 | 0.48309513 | 1 | 0.020006648 | 37 |
 
 ====================================================================================================
-4.8 Q7 条件均值与 95% CI（200 特征×3 条件）
+4.8 Q7 Condition Means and 95% CIs (200 Features x 3 Conditions)
 ====================================================================================================
 
-| 特征 | 条件 | N | 均值 | SD | 95% CI 下限 | 95% CI 上限 |
+| Feature | Condition | N | Mean | SD | 95% CI Lower | 95% CI Upper |
 |---|---|---|---|---|---|---|
 | n400_peak_300-350ms_Frontal | LNM | 37 | -0.023542897 | 0.11304569 | -0.061234207 | 0.014148413 |
 | n400_peak_300-350ms_Frontal | MNM | 37 | -0.0051161924 | 0.10460334 | -0.039992682 | 0.029760297 |
@@ -1537,12 +1541,12 @@ DistilBERTMultilingual linear_embedding aggregate_contrib                  n400_
 | lpc_trough_750-800ms_Occipital | HNM | 37 | -0.025247824 | 0.14307029 | -0.072949833 | 0.022454185 |
 
 ====================================================================================================
-4.9 Q7 全部 600 个条件配对比较
+4.9 Q7 All 600 Condition Pairwise Comparisons
 ====================================================================================================
 
-Holm_特征内为同一特征三个比较内的 Holm；Holm_600 为全部 600 个比较的 Holm。
+Holm_Within_Feature is Holm correction within the three comparisons of one feature; Holm_600 is Holm correction across all 600 comparisons.
 
-| 特征 | 比较 | N | 均值差 | 95% CI 下限 | 95% CI 上限 | dz | p_raw | Holm_特征内 | Holm_600 |
+| Feature | Comparison | N | Mean Difference | 95% CI Lower | 95% CI Upper | dz | p_raw | Holm_Within_Feature | Holm_600 |
 |---|---|---|---|---|---|---|---|---|---|
 | n400_peak_300-350ms_Frontal | LNM - MNM | 37 | -0.018426704 | -0.078201814 | 0.041348405 | -0.10278139 | 0.53578641 | 0.54107895 | 1 |
 | n400_peak_300-350ms_Frontal | LNM - HNM | 37 | -0.054330111 | -0.12291095 | 0.014250731 | -0.26413442 | 0.11686454 | 0.35059362 | 1 |
@@ -2146,10 +2150,10 @@ Holm_特征内为同一特征三个比较内的 Holm；Holm_600 为全部 600 �
 | lpc_trough_750-800ms_Occipital | MNM - HNM | 37 | 0.019578152 | -0.073915697 | 0.113072 | 0.069819362 | 0.6735869 | 0.93365018 | 1 |
 
 ====================================================================================================
-4.10 自动模型选择结果
+4.10 Automatic Model Selection Result
 ====================================================================================================
 
-| 模型 | 融合 | Val ACC | Macro F1 | Weighted F1 |
+| Model | Fusion | Val ACC | Macro F1 | Weighted F1 |
 |---|---|---:|---:|---:|
 | MacBERT | baseline | 52.50% | 0.5107 | 0.5107 |
 

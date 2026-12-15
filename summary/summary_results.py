@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""当前句子组实验的总体结果汇总，输出 summary_results.xlsx。"""
+"""Overall result summary for the current sentence-group experiment; writes summary_results.xlsx."""
 
 from __future__ import annotations
 import argparse, json
@@ -28,7 +28,7 @@ def main():
         row={"suite":root.name,"stage":path.parent.name,"model":model,"mode":mode,"condition":condition,"feature_strategy":feature_strategy,"seed":int(seed_tag[4:]),"fold":int(fold_tag[4:]),"best_epoch":data.get("Best Epoch",data.get("best_epoch")),"use_lora":data.get("Use LoRA",data.get("use_lora")),"lr_backbone":data.get("Learning Rate Backbone"),"lr_head":data.get("Learning Rate Head")}
         for m in METRICS: row[f"val_{m}"]=val.get(m,np.nan); row[f"train_{m}"]=train.get(m,np.nan)
         rows.append(row)
-    if not rows: raise SystemExit("没有有效结果")
+    if not rows: raise SystemExit("No valid results found")
     df=pd.DataFrame(rows); df.to_csv(out/"summary_stage_level.csv",index=False,encoding="utf-8-sig")
     group=["suite","model","mode","condition","feature_strategy"]
     present=[m for m in METRICS if df[f"val_{m}"].notna().any()]
@@ -42,7 +42,7 @@ def main():
     display.to_csv(out/"summary_display.csv",index=False,encoding="utf-8-sig")
     with pd.ExcelWriter(out/"summary_results.xlsx",engine="openpyxl") as w:
         df.to_excel(w,sheet_name="StageLevel",index=False); summary.to_excel(w,sheet_name="MeanSD",index=False); display.to_excel(w,sheet_name="Display",index=False)
-    lines=["# 聚合加贡献结果汇总","","## Mean ± SD","","| 模型 | 融合 | 条件 | 特征 | n | ACC | Macro F1 | Weighted F1 |","|---|---|---|---|---:|---:|---:|---:|"]
+    lines=["# Aggregation + Contribution Results Summary","","## Mean +/- SD","","| Model | Fusion | Condition | Feature | n | ACC | Macro F1 | Weighted F1 |","|---|---|---|---|---:|---:|---:|---:|"]
     for _,r in summary.iterrows():
         lines.append(f"| {r.model} | {r.mode} | {r.condition} | {r.feature_strategy} | {int(r.n)} | {r.ACC*100:.2f}% | {r.F1_macro:.4f} | {r.F1_weighted:.4f} |")
     (out/"summary_report.md").write_text("\n".join(lines)+"\n",encoding="utf-8-sig")

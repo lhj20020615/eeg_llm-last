@@ -1,16 +1,16 @@
 # eeg_llm-last
 
-模型内 EEG 聚合与贡献值注入实验代码（脑电-only 部分），包含：
+Code for the EEG-only in-model aggregation and contribution-injection experiment.
 
-- `聚合加贡献/`：正式训练、学习率探针与汇总入口；
-- `聚合加贡献_总结/`：独立 CPU 结果汇总与 Q7–Q13 补充分析；
-- `data/`：当前主实验使用的两份输入 Excel；
-- `docs/`：5 折 × 3 种子完整实验结果报告；
-- `models/`：本地模型放置说明（模型权重不随仓库上传）。
+- `training/`: formal training, learning-rate probe, and summary entry points.
+- `summary/`: standalone CPU result summarization and Q7-Q13 supplementary analyses.
+- `data/`: the two input Excel files used by the main experiment.
+- `docs/`: full five-fold x three-seed experiment results report.
+- `models/`: local model placement instructions (model weights are not uploaded).
 
-本仓库对应实验规模为 **37 名被试、240 个唯一句子（LNM/MNM/HNM 各 80 句）、4065 个 subject–sentence 观测**。训练/验证单位是句子，不是单个被试行；同一句子的全部被试 EEG 在模型内部聚合。
+The experiment contains **37 subjects, 240 unique sentences (80 LNM / 80 MNM / 80 HNM), and 4065 subject-sentence observations**. The training and validation unit is the sentence, not an individual trial row. All subject EEG trials for a sentence are aggregated inside the model.
 
-## 目录结构
+## Directory Layout
 
 ```text
 eeg_llm-last/
@@ -21,12 +21,12 @@ eeg_llm-last/
 │   ├── train_region200_subject.xlsx
 │   └── VAL_region200_subject.xlsx
 ├── docs/
-│   └── 聚合加贡献_5折3种子实验完整结果报告.txt
+│   └── aggregate_contrib_5fold_3seed_results_report.txt
 ├── models/
 │   └── README.md
 ├── outputs/
 │   └── .gitkeep
-├── 聚合加贡献/
+├── training/
 │   ├── main.py
 │   ├── config.py
 │   ├── run_aggregate_suite.py
@@ -40,8 +40,8 @@ eeg_llm-last/
 │   ├── build_sentence_person_contrib_dataset.py
 │   ├── model_manifest.json
 │   ├── requirements.txt
-│   └── README_聚合加贡献.md
-└── 聚合加贡献_总结/
+│   └── README_training.md
+└── summary/
     ├── main.py
     ├── config.py
     ├── run_aggregate_suite.py
@@ -52,63 +52,63 @@ eeg_llm-last/
     └── README.md
 ```
 
-## 实验流程概览
+## Experiment Workflow
 
-1. 读取训练表与验证表，纵向合并，只保留 `Score` 为 1/2/3 的 240 个隐喻句观测。
-2. 按 `Sentence` 分组；每句包含 14–19 名被试（平均 16.94 名）的 20D N400 peak EEG 特征。
-3. 每个折内，将句子文本与全部 subject–sentence EEG 输入模型；EEG 编码后在模型内部完成掩码注意力聚合。
-4. `aggregate` 条件使用注意力聚合向量；`aggregate_contrib` 在聚合向量之外注入由同一注意力分布得到的贡献偏差和分布统计。
-5. `baseline`、`linear_embedding`、`gated_fusion` 三种融合方式分别比较 `aggregate_contrib` 与 `text_only`。
-6. 5 折 `StratifiedKFold`（按 `Sentence` 分组，随机种子 42/43/44，共 15 个 fold–seed）选出平均验证 ACC 最高的最佳 `model × fusion`。
-7. 仅对最佳 cell 补跑 `aggregate` 以及 29 个特征/脑区消融策略。
-8. 最后运行配对显著性、逐新颖度、ANOVA 与 post-hoc 汇总。
+1. Read and vertically concatenate the training and validation tables; retain only the 240 metaphor-sentence observations with `Score` in 1/2/3.
+2. Group by `Sentence`; each sentence contains 14-19 subjects (mean 16.94) with 20D N400-peak EEG features.
+3. For each fold, feed the sentence text and all subject-sentence EEG trials into the model, then perform masked attention aggregation inside the model.
+4. `aggregate` uses the attention-aggregated vector. `aggregate_contrib` additionally injects contribution deviation and distribution statistics derived from the same attention weights.
+5. Compare `aggregate_contrib` against `text_only` under `baseline`, `linear_embedding`, and `gated_fusion`.
+6. Run five-fold `StratifiedKFold` grouped by `Sentence` with seeds 42/43/44 (15 fold-seed runs), then select the best `model x fusion` by mean validation ACC.
+7. Run `aggregate` and 29 feature/scalp-region ablation strategies only for the best cell.
+8. Compute paired significance tests, per-novelty metrics, ANOVA, and post-hoc summaries.
 
-### 模型与微调策略
+### Models and Fine-Tuning Strategy
 
-| 模型 | 微调策略 | backbone LR | head LR | weight decay | 文本池化 |
+| Model | Tuning strategy | backbone LR | head LR | weight decay | Text pooling |
 |---|---|---:|---:|---:|---|
-| BERT | 最后两层部分微调 | 2e-6 | 6e-5 | 0.05 | first_token |
-| MacBERT | 最后两层部分微调 | 3e-6 | 6e-5 | 0.05 | first_token |
+| BERT | Last two layers partially fine-tuned | 2e-6 | 6e-5 | 0.05 | first_token |
+| MacBERT | Last two layers partially fine-tuned | 3e-6 | 6e-5 | 0.05 | first_token |
 | RoBERTa | LoRA | 3e-5 | 3e-5 | 0.05 | first_token |
 | DistilBERTMultilingual | LoRA | 2e-5 | 2e-5 | 0.05 | first_token |
 | GPT2 | LoRA | 5e-6 | 5e-6 | 0.02 | last_token |
 | Meta-Llama-3.2-1B | LoRA | 5e-6 | 5e-6 | 0.02 | last_token |
 | Qwen3-0.6B | LoRA | 5e-5 | 5e-5 | 0.02 | last_token |
 
-固定训练设置：LoRA `r=8, lora_alpha=32, lora_dropout=0, bias=none`；AdamW；CrossEntropyLoss；`batch_groups=4`（约 68 个 subject–sentence 观测/批）；gradient accumulation = 1；最大 25 epochs；早停关闭；梯度裁剪 1.0。
+Fixed settings: LoRA `r=8, lora_alpha=32, lora_dropout=0, bias=none`; AdamW; CrossEntropyLoss; `batch_groups=4` (about 68 subject-sentence observations per batch); gradient accumulation = 1; maximum 25 epochs; early stopping disabled; gradient clipping 1.0.
 
-## 路径占位符与调用一致性
+## Path Placeholders and Call Consistency
 
-上传版代码不写死任何本机或服务器绝对路径。`聚合加贡献/config.py` 与 `聚合加贡献_总结/config.py` 内容完全相同，路径统一通过以下占位符定义：
+The uploaded code does not hard-code any local or server absolute path. `training/config.py` and `summary/config.py` are identical and define the following placeholders:
 
-| 占位符 | 可覆盖的环境变量 | 用途 |
+| Placeholder | Override environment variable | Purpose |
 |---|---|---|
-| `{{DATA_ROOT}}` | `EEG_LLM_DATA_ROOT` | 输入 Excel 所在目录 |
-| `{{MODEL_ROOT}}` | `EEG_LLM_MODEL_ROOT` | 本地模型根目录 |
-| `{{OUTPUT_ROOT}}` | `EEG_LLM_OUTPUT_ROOT` | 训练写出与总结读取的统一结果目录 |
-| `{{CACHE_ROOT}}` | `EEG_LLM_CACHE_ROOT` | ModelScope / Hugging Face / 临时缓存目录 |
-| `{{LR_PROBE_OUTPUT_ROOT}}` | `EEG_LLM_LR_PROBE_OUTPUT_ROOT` | 学习率探针输出目录 |
-| `{{DERIVED_DATA_ROOT}}` | `EEG_LLM_DERIVED_DATA_ROOT` | 派生数据脚本输出目录 |
+| `{{DATA_ROOT}}` | `EEG_LLM_DATA_ROOT` | Input Excel directory |
+| `{{MODEL_ROOT}}` | `EEG_LLM_MODEL_ROOT` | Local model root |
+| `{{OUTPUT_ROOT}}` | `EEG_LLM_OUTPUT_ROOT` | Shared training-output and summary-input directory |
+| `{{CACHE_ROOT}}` | `EEG_LLM_CACHE_ROOT` | ModelScope / Hugging Face / temporary cache |
+| `{{LR_PROBE_OUTPUT_ROOT}}` | `EEG_LLM_LR_PROBE_OUTPUT_ROOT` | Learning-rate probe output directory |
+| `{{DERIVED_DATA_ROOT}}` | `EEG_LLM_DERIVED_DATA_ROOT` | Derived-data script output directory |
 
-部署时可任选一种方式：
+Choose either deployment option:
 
-1. 在两个 `config.py` 中把同一占位符替换成同一个真实路径；
-2. 或者不修改文件，设置上面表中的环境变量。
+1. Replace the same placeholder with the same real path in both `config.py` files.
+2. Or leave the files unchanged and set the environment variables listed above.
 
-### 上下调用路径对应关系
+### Upstream/Downstream Path Mapping
 
-- 输入数据：`TRAIN_REGION200 = {{DATA_ROOT}}/train_region200_subject.xlsx`，`VAL_REGION200 = {{DATA_ROOT}}/VAL_region200_subject.xlsx`
-- 正式训练写出：`{{OUTPUT_ROOT}}/training/<stage>/best_result.json`
-- `run_aggregate_suite.py` 读取：同一个 `{{OUTPUT_ROOT}}/training/`
-- 独立总结包 `聚合加贡献_总结/main.py`、`novelty_wide_summary.py`、`summary_results.py` 读取：同一个 `{{OUTPUT_ROOT}}`
-- 学习率探针使用：同一个 `{{DATA_ROOT}}`、`{{MODEL_ROOT}}`，训练输出到 `{{LR_PROBE_OUTPUT_ROOT}}`，并读取训练端生成的同一六段式 stage 目录
-- 派生数据脚本使用：同一个 `{{DATA_ROOT}}`，输出到 `{{DERIVED_DATA_ROOT}}`
+- Input data: `TRAIN_REGION200 = {{DATA_ROOT}}/train_region200_subject.xlsx` and `VAL_REGION200 = {{DATA_ROOT}}/VAL_region200_subject.xlsx`.
+- Training writes: `{{OUTPUT_ROOT}}/training/<stage>/best_result.json`.
+- `run_aggregate_suite.py` reads the same `{{OUTPUT_ROOT}}/training/`.
+- The standalone summary entry points (`summary/main.py`, `novelty_wide_summary.py`, `summary_results.py`) read the same `{{OUTPUT_ROOT}}`.
+- The learning-rate probe uses the same `{{DATA_ROOT}}` and `{{MODEL_ROOT}}`, writes to `{{LR_PROBE_OUTPUT_ROOT}}`, and reads the same six-part stage directory generated by training.
+- The derived-data script uses the same `{{DATA_ROOT}}` and writes to `{{DERIVED_DATA_ROOT}}`.
 
-因此，只要训练端和总结端使用同一组占位符或环境变量，生产端输出路径与消费端输入路径始终一致。
+As long as training and summary use the same placeholders or environment variables, the producer output path and consumer input path always match.
 
-## 安装
+## Installation
 
-建议使用 Python 3.10 或更新版本：
+Python 3.10 or newer is recommended:
 
 ```bash
 python -m venv .venv
@@ -117,115 +117,115 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-主训练脚本会拒绝静默回退到 CPU：若 CUDA 初始化失败，会直接报错退出。实际训练前请确认 `torch.cuda.is_available()` 为 `True`。
+The main training script refuses to silently fall back to CPU; it exits with an error if CUDA initialization fails. Confirm that `torch.cuda.is_available()` is `True` before training.
 
-## 数据与模型放置
+## Data and Model Placement
 
-仓库自带的两份输入文件位于仓库的 `data/` 目录：
+The two input files bundled with this repository are:
 
 ```text
 data/train_region200_subject.xlsx
 data/VAL_region200_subject.xlsx
 ```
 
-训练文件 3243 行、验证文件 822 行，合计 4065 行；两表均包含 200 个 ERP 特征列。`Condition` 为 LNM/MNM/HNM 三档，`Score` 为 1/2/3，A 类异常/字面填充句不进入三分类训练。
+The training file has 3243 rows and the validation file has 822 rows (4065 total). Both contain 200 ERP feature columns. `Condition` is one of LNM/MNM/HNM, `Score` is 1/2/3, and class-A anomalous/literal fillers are excluded from three-way classification.
 
-运行时请将 `{{DATA_ROOT}}` 设为该数据目录的实际路径，或直接设置：
+At runtime, set `{{DATA_ROOT}}` to the actual data directory or set:
 
 ```bash
 export EEG_LLM_DATA_ROOT=/path/to/your/data
 ```
 
-模型权重因体积原因不放入 Git，模型根目录由 `{{MODEL_ROOT}}` 控制。可任选一种方式准备模型：
+Model weights are not stored in Git because of their size. The model root is controlled by `{{MODEL_ROOT}}`. Choose one of the following:
 
-1. 将模型放到 `{{MODEL_ROOT}}` 指向的目录下，目录名可为：
+1. Place models under `{{MODEL_ROOT}}` using these directory names:
    - `bert-base-chinese`
    - `chinese-macbert-base`
-   - `chinese-roberta-wwm-ext`（或 `chinese-roberta-wwm-ext-large`）
+   - `chinese-roberta-wwm-ext` (or `chinese-roberta-wwm-ext-large`)
    - `distilbert-base-multilingual-cased`
    - `gpt2`
-   - `Llama-3.2-1B-Instruct`（或 `Llama-3___2-1B-Instruct`）
+   - `Llama-3.2-1B-Instruct` (or `Llama-3___2-1B-Instruct`)
    - `Qwen3-0.6B`
-2. 或让 `models.py` 从 ModelScope 自动下载到 `{{CACHE_ROOT}}/modelscope/`；
-3. 或设置 `EEG_LLM_MODEL_ROOT` 指向已有的模型根目录。
+2. Let `models.py` download them automatically from ModelScope into `{{CACHE_ROOT}}/modelscope/`.
+3. Set `EEG_LLM_MODEL_ROOT` to an existing model root.
 
-## 运行
+## Running the Code
 
-运行前请先完成 `{{DATA_ROOT}}`、`{{MODEL_ROOT}}`、`{{OUTPUT_ROOT}}`、`{{CACHE_ROOT}}` 等占位符配置，或设置对应环境变量。
+Before running, configure `{{DATA_ROOT}}`, `{{MODEL_ROOT}}`, `{{OUTPUT_ROOT}}`, `{{CACHE_ROOT}}`, and the other required placeholders, or set their environment variables.
 
-### 正式训练
-
-```bash
-python 聚合加贡献/main.py
-```
-
-训练结果写入 `{{OUTPUT_ROOT}}/`。训练完成后会自动执行 `run_region_anova.py`、`novelty_wide_summary.py`、`summary_results.py` 和最终报告生成。
-
-### 冒烟测试
+### Formal Training
 
 ```bash
-python 聚合加贡献/main.py --smoke-one
+python training/main.py
 ```
 
-只跑 BERT、seed=42、fold=1、1 epoch，覆盖 `baseline`、`linear_embedding`、`gated_fusion` 与 `text_only`。
+Results are written under `{{OUTPUT_ROOT}}/`. After training, `run_region_anova.py`, `novelty_wide_summary.py`, `summary_results.py`, and final report generation run automatically.
 
-### 仅生成总结（只读 CPU）
+### Smoke Test
 
 ```bash
-python 聚合加贡献_总结/main.py
+python training/main.py --smoke-one
 ```
 
-总结程序默认读取同一个 `{{OUTPUT_ROOT}}`，不需要额外传参；也可以通过 `--run-root` 指定其他结果目录。
+Runs only BERT with seed=42, fold=1, 1 epoch, covering `baseline`, `linear_embedding`, `gated_fusion`, and `text_only`.
 
-### 学习率探针
+### Summary Only (Read-Only CPU)
 
 ```bash
-python 聚合加贡献/learning_rate_probe.py
+python summary/main.py
 ```
 
-默认每个模型跑 seed=42、fold=1、25 epochs、`aggregate_contrib + gated_fusion`，输出至 `{{LR_PROBE_OUTPUT_ROOT}}/<时间戳>/`。
+The summary program reads the same `{{OUTPUT_ROOT}}` by default. Use `--run-root` to point to another result directory.
 
-### 可选：重建 sentence–person 聚合/贡献表
+### Learning-Rate Probe
 
 ```bash
-python 聚合加贡献/build_sentence_person_contrib_dataset.py
+python training/learning_rate_probe.py
 ```
 
-输出位于 `{{DERIVED_DATA_ROOT}}/`，不覆盖主训练输入。当前主训练流程直接在模型内部聚合，不依赖此派生表。
+By default, each model runs seed=42, fold=1, 25 epochs, and `aggregate_contrib + gated_fusion`, writing to `{{LR_PROBE_OUTPUT_ROOT}}/<timestamp>/`.
 
-## 评估口径
+### Optional: Rebuild the Sentence-Person Aggregation/Contribution Table
 
-- 每个句子只产生一个句子级预测；同一句子的全部 subject–person logits 先平均。
-- 主指标：句子级 `ACC`、`Macro F1`、`Weighted F1`。
-- 分新颖度指标：LNM / MNM / HNM 的 Precision、Recall、F1、Support 与 one-vs-rest Accuracy。
-- 主配对比较：`aggregate_contrib - text_only`，每个 cell 为 n=15 个 fold–seed 配对结果。
-- 消融比较：仅最佳 `model × fusion`，相对主 20D 特征计算。
-- `docs/聚合加贡献_5折3种子实验完整结果报告.txt` 保存全部 200 维 ANOVA、600 个 post-hoc 与逐新颖度宽表。
+```bash
+python training/build_sentence_person_contrib_dataset.py
+```
+
+The output is written to `{{DERIVED_DATA_ROOT}}/` and does not overwrite the main training inputs. The main training pipeline aggregates inside the model and does not depend on this derived table.
+
+## Evaluation Protocol
+
+- Each sentence produces one sentence-level prediction; all subject-person logits for the sentence are averaged first.
+- Primary metrics: sentence-level `ACC`, `Macro F1`, and `Weighted F1`.
+- Per-novelty metrics: Precision, Recall, F1, Support, and one-vs-rest Accuracy for LNM/MNM/HNM.
+- Main paired comparison: `aggregate_contrib - text_only` across n=15 fold-seed pairs per cell.
+- Ablation comparisons: best `model x fusion` only, relative to the main 20D feature set.
+- `docs/aggregate_contrib_5fold_3seed_results_report.txt` contains all 200-dimensional ANOVA results, all 600 post-hoc tests, and full per-novelty tables.
 
 ---
 
-# 实验结果表
+# Experimental Result Tables
 
-## 数据与标签置信度
+## Data and Label Confidence
 
-| 项目 | 数值 |
+| Item | Value |
 |---|---:|
-| 唯一隐喻句 | 240（LNM 80 / MNM 80 / HNM 80） |
-| 有效被试数 | 37 |
-| subject–sentence 观测 | 4065 |
-| 每句有效被试数 | 14–19（均值 16.94） |
-| A 类异常/字面填充句 | 120（不进入三分类） |
-| 人工规范化评分均值（LNM/MNM/HNM） | 5.6757 ± 0.2411 / 5.0854 ± 0.2641 / 4.1497 ± 0.4564 |
-| 三档 ANOVA | F(2, 209) = 381.4618, p = 1.77 × 10^-70, eta² = 0.7850 |
-| Kruskal–Wallis | H = 184.3304, p = 9.40 × 10^-41 |
-| 5 折 CV 三分类（Decision Tree） | 97.63% ± 2.61% |
-| 5 折 CV 三分类（Logistic Regression） | 94.31% ± 3.24% |
+| Unique metaphor sentences | 240 (80 LNM / 80 MNM / 80 HNM) |
+| Valid subjects | 37 |
+| Subject-sentence observations | 4065 |
+| Valid subjects per sentence | 14-19 (mean 16.94) |
+| Class-A anomalous/literal fillers | 120 (excluded from three-way classification) |
+| Manual norming score mean (LNM/MNM/HNM) | 5.6757 +/- 0.2411 / 5.0854 +/- 0.2641 / 4.1497 +/- 0.4564 |
+| Three-level ANOVA | F(2, 209) = 381.4618, p = 1.77 x 10^-70, eta^2 = 0.7850 |
+| Kruskal-Wallis | H = 184.3304, p = 9.40 x 10^-41 |
+| Five-fold CV three-way classification (Decision Tree) | 97.63% +/- 2.61% |
+| Five-fold CV three-way classification (Logistic Regression) | 94.31% +/- 3.24% |
 
-> 人工规范化评分覆盖 212 个匹配句子；当前主数据表仅保存最终三档类别，不保存连续评分与切分阈值。
+> Manual norming scores cover 212 matched sentences; the current main data tables store only final three-level labels and do not store continuous scores or cutoff thresholds.
 
-## 4.1 模型 × 条件 × 融合方式：验证集总体指标
+## 4.1 Model x Condition x Fusion: Validation Overall Metrics
 
-| 模型 | 条件/融合 | n | Val ACC | SD | Train ACC | Gap | MacroF1 | WeightF1 | Epoch中位 |
+| Model | Condition/Fusion | n | Val ACC | SD | Train ACC | Gap | MacroF1 | WeightF1 | Median Epoch |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | BERT | text_only | 15 | 47.36% | 5.37% | 62.08% | -14.72% | 0.4643 | 0.4643 | 14.0 |
 | BERT | aggregate_contrib:baseline | 15 | 50.28% | 4.72% | 79.38% | -29.10% | 0.4920 | 0.4920 | 12.0 |
@@ -256,9 +256,9 @@ python 聚合加贡献/build_sentence_person_contrib_dataset.py
 | RoBERTa | aggregate_contrib:gated_fusion | 15 | 52.22% | 4.62% | 89.93% | -37.71% | 0.5171 | 0.5171 | 17.0 |
 | RoBERTa | aggregate_contrib:linear_embedding | 15 | 49.86% | 4.49% | 87.47% | -37.60% | 0.4919 | 0.4919 | 17.0 |
 
-## 4.2 逐新颖度指标：均值
+## 4.2 Per-Novelty Metrics: Means
 
-| 模型 | 条件/融合 | n | LNM F1 | MNM F1 | HNM F1 | LNM P/R | MNM P/R | HNM P/R |
+| Model | Condition/Fusion | n | LNM F1 | MNM F1 | HNM F1 | LNM P/R | MNM P/R | HNM P/R |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | BERT | text_only | 15 | 0.5148 | 0.4213 | 0.4568 | 0.483/0.567 | 0.443/0.417 | 0.498/0.438 |
 | BERT | aggregate_contrib:baseline | 15 | 0.5238 | 0.4529 | 0.4993 | 0.499/0.588 | 0.497/0.446 | 0.553/0.475 |
@@ -289,11 +289,11 @@ python 聚合加贡献/build_sentence_person_contrib_dataset.py
 | RoBERTa | aggregate_contrib:gated_fusion | 15 | 0.5270 | 0.4982 | 0.5262 | 0.520/0.558 | 0.528/0.492 | 0.554/0.517 |
 | RoBERTa | aggregate_contrib:linear_embedding | 15 | 0.5008 | 0.4777 | 0.4973 | 0.525/0.508 | 0.476/0.500 | 0.526/0.487 |
 
-## 4.3 aggregate_contrib 相对 text_only 的配对比较
+## 4.3 Paired Comparisons: aggregate_contrib vs text_only
 
-ACC 差值 = `aggregate_contrib - text_only`；n = 15；p 为原始 p 值。
+ACC difference = `aggregate_contrib - text_only`; n = 15; p-values are raw p-values.
 
-| 模型 | 融合方式 | n | ΔACC | 95% CI | dz | 正/负/零 | p_t | p_Wilcoxon |
+| Model | Fusion Mode | n | dACC | 95% CI | dz | Pos/Neg/Zero | p_t | p_Wilcoxon |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | RoBERTa | baseline | 15 | +2.78pp | [-0.00, +5.56] pp | 0.553 | 9/3/3 | 0.0502163 | 0.0591503 |
 | RoBERTa | linear_embedding | 15 | +1.39pp | [-1.62, +4.40] pp | 0.255 | 9/4/2 | 0.339234 | 0.439945 |
@@ -317,21 +317,21 @@ ACC 差值 = `aggregate_contrib - text_only`；n = 15；p 为原始 p 值。
 | MacBERT | linear_embedding | 15 | -0.83pp | [-3.78, +2.12] pp | -0.156 | 5/9/1 | 0.554439 | 0.571037 |
 | MacBERT | gated_fusion | 15 | +0.83pp | [-1.38, +3.05] pp | 0.208 | 8/5/2 | 0.433193 | 0.419871 |
 
-## 4.4 最佳 cell 与 contribution 消融
+## 4.4 Best Cell and Contribution Ablation
 
-最佳 aggregate_contrib cell：**MacBERT / baseline**，Val ACC = **52.50%**，Macro F1 = **0.5107**，Weighted F1 = **0.5107**。
+Best aggregate_contrib cell: **MacBERT / baseline**, Val ACC = **52.50%**, Macro F1 = **0.5107**, Weighted F1 = **0.5107**.
 
-贡献统计均值：`entropy/n = 0.1670`，`max_excess = 0.0112`，`weight_sd = 0.0239`。
+Mean contribution statistics: `entropy/n = 0.1670`, `max_excess = 0.0112`, `weight_sd = 0.0239`.
 
-| 比较（最佳 cell） | ΔACC | 95% CI | dz | 正/负/零 | p_t | p_Wilcoxon |
+| Comparison (best cell) | dACC | 95% CI | dz | Pos/Neg/Zero | p_t | p_Wilcoxon |
 |---|---:|---:|---:|---:|---:|---:|
 | aggregate_contrib vs aggregate | -0.97 pp | [-2.71, +0.76] pp | -0.310 | 4/6/5 | 0.249868 | 0.412691 |
 
-## 4.5 最佳 cell 特征与脑区消融（相对主 20D）
+## 4.5 Best-Cell Feature and Scalp-Region Ablations (Relative to Main 20D)
 
-最佳 cell 为 MacBERT / baseline，n = 15；ΔACC = 该策略 − 主 20D（52.50%）。
+Best cell: MacBERT / baseline, n = 15; dACC = strategy - main 20D (52.50%).
 
-| 特征策略 | n | Val ACC | MacroF1 | WeightF1 | ΔACC | 正/负/零 | p_t | p_Wilcoxon |
+| Feature Strategy | n | Val ACC | MacroF1 | WeightF1 | dACC | Pos/Neg/Zero | p_t | p_Wilcoxon |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | region_only_Temporal | 15 | 51.94% | 0.5019 | 0.5019 | -0.56pp | 4/7/4 | 0.581627 | 0.59169 |
 | lpc_peak | 15 | 51.81% | 0.4938 | 0.4938 | -0.69pp | 5/6/4 | 0.641979 | 0.474716 |
@@ -363,31 +363,31 @@ ACC 差值 = `aggregate_contrib - text_only`；n = 15；p 为原始 p 值。
 | region_drop_Frontal | 15 | 49.44% | 0.4761 | 0.4761 | -3.06pp | 3/9/3 | 0.0475042 | 0.0541487 |
 | region_drop_Temporal | 15 | 48.33% | 0.4517 | 0.4517 | -4.17pp | 2/12/1 | 0.0641554 | 0.0549918 |
 
-## 4.7a Q7 ANOVA 原始 p<0.05 的 3 个特征
+## 4.7a Q7 ANOVA Features with Raw p<0.05 (3 Features)
 
-37 名被试；200 维重复测量 ANOVA，df=(2,72)。200 维 Holm 校正后均为 1.0。
+37 subjects; 200-dimensional repeated-measures ANOVA, df=(2,72). All 200 Holm-corrected values are 1.0.
 
-| 特征 | F | p_raw | partial eta² | Holm_200 |
+| Feature | F | p_raw | partial eta^2 | Holm_200 |
 |---|---:|---:|---:|---:|
 | n400_trough_300-350ms_Fronto-temporal | 3.663759 | 0.030529 | 0.092370 | 1.0 |
 | lpc_peak_550-600ms_Parieto-occipital | 3.623572 | 0.031664 | 0.091450 | 1.0 |
 | n400_peak_300-350ms_Fronto-temporal | 3.416501 | 0.038237 | 0.086677 | 1.0 |
 
-## 4.7b Q7 通过特征内 Holm 的 4 条配对差异
+## 4.7b Q7 Pairwise Differences Passing Within-Feature Holm (4 Entries)
 
-| 特征 | 比较 | 平均差（z） | 95% CI | dz | p_raw | Holm_特征内 | Holm_600 |
+| Feature | Comparison | Mean Difference (z) | 95% CI | dz | p_raw | Holm_Within-Feature | Holm_600 |
 |---|---|---:|---:|---:|---:|---:|---:|
 | LPC peak 550–600 ms Parieto-occipital | LNM−HNM | +0.09145 | [+0.03087, +0.15202] | +0.503 | 0.004147 | 0.012442 | 1.0 |
 | N400 trough 300–350 ms Fronto-temporal | LNM−MNM | −0.08147 | [−0.13692, −0.02603] | −0.490 | 0.005134 | 0.015401 | 1.0 |
 | N400 peak 300–350 ms Fronto-temporal | LNM−HNM | −0.08322 | [−0.14426, −0.02218] | −0.455 | 0.008923 | 0.026769 | 1.0 |
 | LPC peak 550–600 ms Occipital | LNM−HNM | +0.07875 | [+0.01752, +0.13999] | +0.429 | 0.013159 | 0.039478 | 1.0 |
 
-## 4.10 自动模型选择结果
+## 4.10 Automatic Model Selection Result
 
-按 15 个 fold–seed 的平均句子级验证 ACC 选择，同分时参考 Macro F1。
+The best cell is selected by mean sentence-level validation ACC across 15 fold-seed runs; ties are resolved by Macro F1.
 
-| 模型 | 融合 | Val ACC | Macro F1 | Weighted F1 |
+| Model | Fusion | Val ACC | Macro F1 | Weighted F1 |
 |---|---|---:|---:|---:|
 | MacBERT | baseline | 52.50% | 0.5107 | 0.5107 |
 
-完整的 200 维 ANOVA、600 条 post-hoc、逐新颖度宽表与全部原始结果表见 [`docs/聚合加贡献_5折3种子实验完整结果报告.txt`](docs/聚合加贡献_5折3种子实验完整结果报告.txt)。
+The complete 200-dimensional ANOVA, all 600 post-hoc tests, full per-novelty tables, and all raw result tables are available in [`docs/aggregate_contrib_5fold_3seed_results_report.txt`](docs/aggregate_contrib_5fold_3seed_results_report.txt).

@@ -1,20 +1,20 @@
 from __future__ import annotations
 
-"""把每个 stage 的结果整理成按新颖度展开的大表。
+"""Expand each stage result into a table by novelty class.
 
-每个新颖度（LNM/MNM/HNM）输出：
+For each novelty class (LNM/MNM/HNM), report:
 - Support
 - Precision
 - Recall
 - F1
-- Accuracy_ovr：该类别对 rest 的 one-vs-rest accuracy
+- Accuracy_ovr: one-vs-rest accuracy for that class
 
-同时输出总体：
+Also report overall metrics:
 - ACC
 - Precision/Recall/F1 weighted
 - Precision/Recall/F1 macro
 
-默认优先读取 Test；如果没有 Test，则读取 Validation。
+Validation is used unless Test metrics are available.
 """
 
 import argparse
@@ -33,7 +33,7 @@ CLASS_STATS = ["Precision", "Recall", "F1", "Support", "Accuracy_ovr"]
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="生成按 LNM/MNM/HNM 展开的汇总表")
+    p = argparse.ArgumentParser(description="Generate a summary table expanded by LNM/MNM/HNM")
     p.add_argument("--run-root", type=Path, default=OUTPUT_ROOT)
     p.add_argument("--out-dir", default=None)
     p.add_argument("--metric-set", choices=["auto", "validation", "test"], default="auto")
@@ -94,7 +94,7 @@ def load_stage_rows(run_root, metric_set):
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         metrics = choose_metrics(data, metric_set)
         if not metrics or metrics.get("ACC") is None:
-            print(f"[跳过] 无可用指标：{path}")
+            print(f"[Skipped] No usable metrics: {path}")
             continue
         row = {"model": model, "mode": mode, "condition": condition, "feature_strategy": feature_strategy, "seed": seed, "fold": fold}
         for metric in OVERALL:
@@ -135,7 +135,7 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     df = load_stage_rows(run_root, args.metric_set)
     if df.empty:
-        raise SystemExit(f"没有读取到可用 stage：{run_root}")
+        raise SystemExit(f"No usable stages found under: {run_root}")
     wide = make_wide(df)
     df.to_csv(out_dir / "novelty_wide_stage_level.csv", index=False, encoding="utf-8-sig")
     wide.to_csv(out_dir / "novelty_wide_mean_sd.csv", index=False, encoding="utf-8-sig")

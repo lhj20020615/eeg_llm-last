@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""从 200D 试次数据构建 sentence-person 聚合/贡献数据集。
+"""Build a sentence-person aggregation/contribution dataset from 200D trial data.
 
-输出行数：4065 个 subject-sentence 观测。
-每行：
-- 文本 Sentence；
-- 组内共享的 20D 句子聚合 EEG；
-- 该被试相对聚合中心的贡献 ratio；
-- 句子标签 Score；
-- seeds 42/43/44 的 5 折句子分组列。
+Output: 4065 subject-sentence observations.
+Each row contains:
+- the sentence text;
+- the shared 20D sentence-aggregated EEG representation;
+- the subject's contribution ratio relative to the aggregation center;
+- the sentence label Score;
+- five-fold sentence split columns for seeds 42/43/44.
 """
 
 from __future__ import annotations
@@ -58,21 +58,21 @@ def build():
     required = {"Subject", "Sentence", "Score", *cols20}
     missing = required.difference(df.columns)
     if missing:
-        raise ValueError(f"缺少列：{sorted(missing)}")
+        raise ValueError(f"Missing columns: {sorted(missing)}")
     df = df[df["Score"].isin([1, 2, 3])].dropna(subset=list(required)).copy()
     df["Subject"] = df["Subject"].astype(str)
     df["Sentence"] = df["Sentence"].astype(str)
     df["Score"] = df["Score"].astype(int)
 
     if df[["Subject", "Sentence"]].drop_duplicates().shape[0] != len(df):
-        raise ValueError("存在重复 subject-sentence；当前实现假设每个组合一条 EEG 观测")
+        raise ValueError("Duplicate subject-sentence pairs found; this implementation assumes one EEG observation per pair")
 
     aggregate_columns = [f"aggregate_{column}" for column in cols20]
     rows = []
     sentence_rows = []
     for sentence, group in df.groupby("Sentence", sort=False):
         if group["Score"].nunique() != 1:
-            raise ValueError(f"句子标签不唯一：{sentence}")
+            raise ValueError(f"Sentence label is not unique: {sentence}")
         x = group[cols20].to_numpy(np.float32)
         center0 = x.mean(axis=0)
         distances = np.linalg.norm(x - center0, axis=1)
@@ -148,7 +148,7 @@ def build():
     }
     BUILT_PROFILE_PATH.write_text(json.dumps(profile, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(profile, ensure_ascii=False, indent=2))
-    print(f"数据集：{DATASET_PATH}")
+    print(f"Dataset: {DATASET_PATH}")
 
 
 if __name__ == "__main__":
