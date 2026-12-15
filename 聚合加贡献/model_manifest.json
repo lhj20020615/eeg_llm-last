@@ -1,0 +1,149 @@
+{
+  "experiment": "聚合加贡献",
+  "data": {
+    "rows": 4065,
+    "unique_sentences": 240,
+    "subjects": 37,
+    "unit": "subject-sentence nested in sentence groups",
+    "batch_unit": "sentence groups"
+  },
+  "features": {
+    "eeg_shared_in_model": 20,
+    "aggregation": "learned attention inside model",
+    "contribution": "derived from same learned attention",
+    "contribution_injected_for": "aggregate_contrib"
+  },
+  "models": [
+    {
+      "name": "RoBERTa",
+      "training": "lora"
+    },
+    {
+      "name": "DistilBERTMultilingual",
+      "training": "lora"
+    },
+    {
+      "name": "GPT2",
+      "training": "lora"
+    },
+    {
+      "name": "Meta-Llama-3.2-1B",
+      "training": "lora"
+    },
+    {
+      "name": "Qwen3-0.6B",
+      "training": "lora"
+    },
+    {
+      "name": "BERT",
+      "training": "last2_full"
+    },
+    {
+      "name": "MacBERT",
+      "training": "last2_full"
+    }
+  ],
+  "cv": {
+    "folds": 5,
+    "group": "Sentence",
+    "seeds": [
+      42,
+      43,
+      44
+    ]
+  },
+  "training": {
+    "batch_groups": 4,
+    "approx_subject_observations_per_batch": 68,
+    "epochs": 25,
+    "grad_accum": 1,
+    "lr_note": "Per-model rates from user LR probe review (2026-12-05).",
+    "lr_backbone": {
+      "BERT": 2e-06,
+      "MacBERT": 3e-06,
+      "RoBERTa": 3e-05,
+      "DistilBERTMultilingual": 2e-05,
+      "GPT2": 5e-06,
+      "Meta-Llama-3.2-1B": 5e-06,
+      "Qwen3-0.6B": 5e-05
+    },
+    "lr_head": {
+      "BERT": 6e-05,
+      "MacBERT": 6e-05,
+      "RoBERTa": 3e-05,
+      "DistilBERTMultilingual": 2e-05,
+      "GPT2": 5e-06,
+      "Meta-Llama-3.2-1B": 5e-06,
+      "Qwen3-0.6B": 5e-05
+    },
+    "execution_order": [
+      "RoBERTa",
+      "DistilBERTMultilingual",
+      "GPT2",
+      "Meta-Llama-3.2-1B",
+      "Qwen3-0.6B",
+      "BERT",
+      "MacBERT"
+    ],
+    "early_stopping_patience": 5,
+    "early_stopping_start_epoch": 10,
+    "early_stopping_enabled": false
+  },
+  "conditions": [
+    "text_only",
+    "aggregate_contrib",
+    "aggregate"
+  ],
+  "data_upload": {
+    "relative_dir": "data",
+    "files": [
+      "train_region200_subject.xlsx",
+      "VAL_region200_subject.xlsx"
+    ],
+    "note": "训练包和独立总结包均通过 config.py 的 DATA_ROOT 读取同一目录"
+  },
+  "run_order": [
+    "RoBERTa",
+    "DistilBERTMultilingual",
+    "GPT2",
+    "Meta-Llama-3.2-1B",
+    "Qwen3-0.6B",
+    "BERT",
+    "MacBERT"
+  ],
+  "output_root": "outputs/aggregate_contrib_runs",
+  "ablation": {
+    "only_best_cell": true,
+    "feature_strategies": [
+      "full_erp",
+      "n400_peak_40",
+      "n400_trough",
+      "n400_all",
+      "lpc_peak",
+      "lpc_trough",
+      "lpc_all",
+      "remove_all_peaks",
+      "remove_all_troughs"
+    ],
+    "region_only_count": 10,
+    "region_drop_count": 10,
+    "folds": 5,
+    "seeds": [
+      42,
+      43,
+      44
+    ]
+  },
+  "analysis_outputs": [
+    "anova/anova_results.csv",
+    "anova/posthoc_results.csv",
+    "summary/paired_significance.csv",
+    "summary/best5_vs_full_ablation_stats.csv",
+    "summary/novelty_wide_summary.xlsx",
+    "summary/novelty_metrics_long.csv",
+    "summary/summary_results.xlsx",
+    "summary/reviewer_7_13_update.md"
+  ],
+  "models_root": "models",
+  "cache_root": ".cache"
+}

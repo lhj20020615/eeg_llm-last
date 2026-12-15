@@ -1,0 +1,12 @@
+torch
+transformers
+modelscope
+huggingface_hub
+peft
+pandas
+numpy
+scikit-learn
+scipy
+statsmodels
+openpyxl
+tqdm
