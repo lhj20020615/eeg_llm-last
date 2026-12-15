@@ -8,29 +8,28 @@
 python 聚合加贡献_总结/main.py
 ```
 
-默认读取与训练包共同定义的输出目录：
+默认读取与训练包共同定义的占位符输出目录：
 
 ```text
-outputs/aggregate_contrib_runs
+{{OUTPUT_ROOT}}
 ```
 
-也可以指定其他结果目录：
+也可以通过 `--run-root` 指定其他结果目录，但若要与训练端对应，应使用同一个 `{{OUTPUT_ROOT}}`（或同一个环境变量 `EEG_LLM_OUTPUT_ROOT`）。
 
-```bash
-python 聚合加贡献_总结/main.py --run-root outputs/aggregate_contrib_runs
-```
+## 路径占位符一致性
 
-## 路径一致性
-
-本包的 `config.py` 与训练包的 `config.py` 使用同一套仓库相对路径规则：
+本包的 `config.py` 与训练包的 `config.py` 完全相同，统一使用以下占位符：
 
 ```text
-data/
-outputs/aggregate_contrib_runs/
-.cache/
+{{DATA_ROOT}}
+{{MODEL_ROOT}}
+{{OUTPUT_ROOT}}
+{{CACHE_ROOT}}
+{{LR_PROBE_OUTPUT_ROOT}}
+{{DERIVED_DATA_ROOT}}
 ```
 
-因此，训练端默认写出的 `best_result.json` 与总结端默认读取的位置一致。若设置环境变量 `EEG_LLM_OUTPUT_ROOT`，训练端和总结端必须使用同一个值。
+训练端写出的 `{{OUTPUT_ROOT}}/training/<stage>/best_result.json` 与总结端读取的 `{{OUTPUT_ROOT}}` 完全一致。部署时请同时替换训练包和总结包中的占位符，或给两端设置相同的环境变量（尤其是 `EEG_LLM_OUTPUT_ROOT`、`EEG_LLM_DATA_ROOT`）。
 
 ## 输入格式
 

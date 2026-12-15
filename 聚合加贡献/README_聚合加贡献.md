@@ -53,19 +53,20 @@ LoRA 固定为 r=8、lora_alpha=32、lora_dropout=0、bias=none。
 
 5 折按 `Sentence` 分层分组，seeds = 42、43、44；同一句话的全部 subject-person EEG 只出现在一个 fold。主实验共 420 个阶段，最佳 `model × fusion` 的特征/脑区消融共 450 个阶段，全流程合计 870 个阶段。
 
-## 路径约定
+## 路径占位符约定
 
-训练包和独立总结包使用完全相同的 `config.py` 路径约定：
+上传版训练包与独立总结包使用完全相同的 `config.py` 占位符定义：
 
 ```text
-data/                              输入 Excel
-models/                            本地模型目录（也可通过环境变量指定）
-outputs/aggregate_contrib_runs/    训练结果与自动汇总
-outputs/lr_probe_runs/             学习率探针结果
-.cache/                            ModelScope / Hugging Face / 临时缓存
+{{DATA_ROOT}}                 输入 Excel 根目录
+{{MODEL_ROOT}}                本地模型根目录
+{{OUTPUT_ROOT}}               训练结果与自动汇总目录
+{{CACHE_ROOT}}                ModelScope / Hugging Face / 临时缓存
+{{LR_PROBE_OUTPUT_ROOT}}      学习率探针结果目录
+{{DERIVED_DATA_ROOT}}         派生数据脚本输出目录
 ```
 
-训练端默认写入 `outputs/aggregate_contrib_runs/training/<stage>/best_result.json`；独立总结端默认读取同一目录。可通过 `EEG_LLM_DATA_ROOT`、`EEG_LLM_MODEL_ROOT`、`EEG_LLM_OUTPUT_ROOT`、`EEG_LLM_CACHE_ROOT` 覆盖，但输出端和读取端需要使用相同设置。
+训练端 `train_contrib_stage.py` 写入 `{{OUTPUT_ROOT}}/training/<stage>/best_result.json`；`run_aggregate_suite.py` 和独立总结包都读取同一个 `{{OUTPUT_ROOT}}`。部署时可把占位符替换成真实路径，或设置对应环境变量 `EEG_LLM_DATA_ROOT`、`EEG_LLM_MODEL_ROOT`、`EEG_LLM_OUTPUT_ROOT`、`EEG_LLM_CACHE_ROOT`、`EEG_LLM_LR_PROBE_OUTPUT_ROOT`、`EEG_LLM_DERIVED_DATA_ROOT`。训练端与总结端必须使用同一组配置。
 
 ## 运行
 
@@ -91,11 +92,11 @@ python 聚合加贡献_总结/main.py
 python 聚合加贡献/learning_rate_probe.py
 ```
 
-学习率探针的 stage 名与正式训练保持同一六段格式，并以与正式训练相同的 `data/` 输入调用 `train_contrib_stage.py`。
+学习率探针的 stage 名与正式训练保持同一六段格式，并使用同一个 `{{DATA_ROOT}}`、`{{MODEL_ROOT}}` 和 `{{LR_PROBE_OUTPUT_ROOT}}` 配置调用 `train_contrib_stage.py`。
 
 ## 输出
 
-运行完成后，`outputs/aggregate_contrib_runs/` 下生成：
+运行完成后，`{{OUTPUT_ROOT}}/` 下生成：
 
 ```text
 summary/FINAL_REPORT.txt

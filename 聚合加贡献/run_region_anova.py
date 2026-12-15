@@ -5,6 +5,7 @@ import numpy as np, pandas as pd
 from scipy.stats import ttest_rel
 from statsmodels.stats.anova import AnovaRM
 from statsmodels.stats.multitest import multipletests
+from config import require_resolved_paths
 
 CONDITIONS = ["LNM", "MNM", "HNM"]
 
@@ -30,6 +31,7 @@ def main():
     ap.add_argument("--run-dir", required=True)
     args = ap.parse_args()
     out_dir = Path(args.run_dir) / "anova"
+    require_resolved_paths({"TRAIN_REGION200":Path(args.train),"VAL_REGION200":Path(args.val),"OUTPUT_ROOT":Path(args.run_dir),"OUTPUT_ANOVA":out_dir})
     out_dir.mkdir(parents=True, exist_ok=True)
     status_path = out_dir / "status.json"
     if status_path.exists():

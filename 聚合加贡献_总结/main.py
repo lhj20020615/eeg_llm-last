@@ -8,7 +8,7 @@ import argparse
 from pathlib import Path
 from types import SimpleNamespace
 
-from config import OUTPUT_ROOT, TRAIN_REGION200, VAL_REGION200
+from config import OUTPUT_ROOT, TRAIN_REGION200, VAL_REGION200, require_resolved_paths
 from run_aggregate_suite import SUMMARY_CODE_VERSION, summarize, run_post_analyses
 
 
@@ -57,7 +57,9 @@ def write_plain_summary(run_root,best,payload):
 
 
 def main():
-    args=parse_args(); run_root=resolve_run_root(args.run_root)
+    args=parse_args()
+    require_resolved_paths({"OUTPUT_ROOT":args.run_root,"TRAIN_REGION200":args.train_file,"VAL_REGION200":args.val_file})
+    run_root=resolve_run_root(args.run_root)
     print(f"汇总程序版本：{SUMMARY_CODE_VERSION}",flush=True)
     print(f"读取结果目录：{run_root}",flush=True)
     summary_args=SimpleNamespace(run_root=run_root,train_file=args.train_file,val_file=args.val_file)

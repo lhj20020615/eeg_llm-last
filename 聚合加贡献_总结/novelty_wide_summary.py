@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from config import OUTPUT_ROOT
+from config import OUTPUT_ROOT, require_resolved_paths
 
 CLASSES = ["LNM", "MNM", "HNM"]
 OVERALL = ["ACC", "Precision_weighted", "Recall_weighted", "F1_weighted", "Precision_macro", "Recall_macro", "F1_macro"]
@@ -131,6 +131,7 @@ def main():
     args = parse_args()
     run_root = Path(args.run_root)
     out_dir = Path(args.out_dir) if args.out_dir else run_root / "summary"
+    require_resolved_paths({"OUTPUT_ROOT": run_root, "OUTPUT_SUMMARY": out_dir})
     out_dir.mkdir(parents=True, exist_ok=True)
     df = load_stage_rows(run_root, args.metric_set)
     if df.empty:

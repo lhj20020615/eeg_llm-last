@@ -77,28 +77,34 @@ eeg_llm-last/
 
 固定训练设置：LoRA `r=8, lora_alpha=32, lora_dropout=0, bias=none`；AdamW；CrossEntropyLoss；`batch_groups=4`（约 68 个 subject–sentence 观测/批）；gradient accumulation = 1；最大 25 epochs；早停关闭；梯度裁剪 1.0。
 
-## 路径约定与一致性
+## 路径占位符与调用一致性
 
-`聚合加贡献/config.py` 与 `聚合加贡献_总结/config.py` 内容相同，均以仓库根目录为基准，不再写死任何服务器或本机绝对路径：
+上传版代码不写死任何本机或服务器绝对路径。`聚合加贡献/config.py` 与 `聚合加贡献_总结/config.py` 内容完全相同，路径统一通过以下占位符定义：
 
-| 环境变量 | 默认值 | 用途 |
+| 占位符 | 可覆盖的环境变量 | 用途 |
 |---|---|---|
-| `EEG_LLM_DATA_ROOT` | `data/` | 输入 Excel 根目录 |
-| `EEG_LLM_MODEL_ROOT` | `models/` | 本地模型根目录 |
-| `EEG_LLM_OUTPUT_ROOT` | `outputs/aggregate_contrib_runs/` | 训练输出与总结读取的统一目录 |
-| `EEG_LLM_CACHE_ROOT` | `.cache/` | ModelScope / Hugging Face / 临时缓存 |
-| `EEG_LLM_LR_PROBE_ROOT` | `outputs/lr_probe_runs/` | 学习率探针目录 |
-| `EEG_LLM_DERIVED_DATA_ROOT` | `outputs/derived_data/` | 派生数据脚本输出 |
+| `{{DATA_ROOT}}` | `EEG_LLM_DATA_ROOT` | 输入 Excel 所在目录 |
+| `{{MODEL_ROOT}}` | `EEG_LLM_MODEL_ROOT` | 本地模型根目录 |
+| `{{OUTPUT_ROOT}}` | `EEG_LLM_OUTPUT_ROOT` | 训练写出与总结读取的统一结果目录 |
+| `{{CACHE_ROOT}}` | `EEG_LLM_CACHE_ROOT` | ModelScope / Hugging Face / 临时缓存目录 |
+| `{{LR_PROBE_OUTPUT_ROOT}}` | `EEG_LLM_LR_PROBE_OUTPUT_ROOT` | 学习率探针输出目录 |
+| `{{DERIVED_DATA_ROOT}}` | `EEG_LLM_DERIVED_DATA_ROOT` | 派生数据脚本输出目录 |
 
-生产端与消费端的关键引用保持一致：
+部署时可任选一种方式：
 
-- `train_contrib_stage.py` 写入：`outputs/aggregate_contrib_runs/training/<stage>/best_result.json`
-- `run_aggregate_suite.py` 读取：同一 `OUTPUT_ROOT` 下的 `training/`
-- `聚合加贡献_总结/main.py`、`novelty_wide_summary.py`、`summary_results.py` 读取：同一 `OUTPUT_ROOT`
-- `learning_rate_probe.py` 使用同一 `TRAIN_REGION200`、`VAL_REGION200`、`MODEL_ROOT`，并读取与训练端相同的六段式 stage 目录
-- `build_sentence_person_contrib_dataset.py` 的输入与输出也均由 `config.py` 统一给出
+1. 在两个 `config.py` 中把同一占位符替换成同一个真实路径；
+2. 或者不修改文件，设置上面表中的环境变量。
 
-覆盖路径时，请让训练端和总结端使用相同环境变量；否则总结端会读取不到训练端结果。
+### 上下调用路径对应关系
+
+- 输入数据：`TRAIN_REGION200 = {{DATA_ROOT}}/train_region200_subject.xlsx`，`VAL_REGION200 = {{DATA_ROOT}}/VAL_region200_subject.xlsx`
+- 正式训练写出：`{{OUTPUT_ROOT}}/training/<stage>/best_result.json`
+- `run_aggregate_suite.py` 读取：同一个 `{{OUTPUT_ROOT}}/training/`
+- 独立总结包 `聚合加贡献_总结/main.py`、`novelty_wide_summary.py`、`summary_results.py` 读取：同一个 `{{OUTPUT_ROOT}}`
+- 学习率探针使用：同一个 `{{DATA_ROOT}}`、`{{MODEL_ROOT}}`，训练输出到 `{{LR_PROBE_OUTPUT_ROOT}}`，并读取训练端生成的同一六段式 stage 目录
+- 派生数据脚本使用：同一个 `{{DATA_ROOT}}`，输出到 `{{DERIVED_DATA_ROOT}}`
+
+因此，只要训练端和总结端使用同一组占位符或环境变量，生产端输出路径与消费端输入路径始终一致。
 
 ## 安装
 
@@ -115,7 +121,7 @@ pip install -r requirements.txt
 
 ## 数据与模型放置
 
-仓库已包含主实验的两个输入文件：
+仓库自带的两份输入文件位于仓库的 `data/` 目录：
 
 ```text
 data/train_region200_subject.xlsx
@@ -124,9 +130,15 @@ data/VAL_region200_subject.xlsx
 
 训练文件 3243 行、验证文件 822 行，合计 4065 行；两表均包含 200 个 ERP 特征列。`Condition` 为 LNM/MNM/HNM 三档，`Score` 为 1/2/3，A 类异常/字面填充句不进入三分类训练。
 
-模型权重因体积原因不放入 Git，可任选一种方式准备：
+运行时请将 `{{DATA_ROOT}}` 设为该数据目录的实际路径，或直接设置：
 
-1. 将模型目录放到 `models/` 下，目录名可为：
+```bash
+export EEG_LLM_DATA_ROOT=/path/to/your/data
+```
+
+模型权重因体积原因不放入 Git，模型根目录由 `{{MODEL_ROOT}}` 控制。可任选一种方式准备模型：
+
+1. 将模型放到 `{{MODEL_ROOT}}` 指向的目录下，目录名可为：
    - `bert-base-chinese`
    - `chinese-macbert-base`
    - `chinese-roberta-wwm-ext`（或 `chinese-roberta-wwm-ext-large`）
@@ -134,10 +146,12 @@ data/VAL_region200_subject.xlsx
    - `gpt2`
    - `Llama-3.2-1B-Instruct`（或 `Llama-3___2-1B-Instruct`）
    - `Qwen3-0.6B`
-2. 或直接运行时由 `models.py` 从 ModelScope 自动下载到 `.cache/modelscope/`；
+2. 或让 `models.py` 从 ModelScope 自动下载到 `{{CACHE_ROOT}}/modelscope/`；
 3. 或设置 `EEG_LLM_MODEL_ROOT` 指向已有的模型根目录。
 
 ## 运行
+
+运行前请先完成 `{{DATA_ROOT}}`、`{{MODEL_ROOT}}`、`{{OUTPUT_ROOT}}`、`{{CACHE_ROOT}}` 等占位符配置，或设置对应环境变量。
 
 ### 正式训练
 
@@ -145,7 +159,7 @@ data/VAL_region200_subject.xlsx
 python 聚合加贡献/main.py
 ```
 
-默认结果目录为 `outputs/aggregate_contrib_runs/`。训练完成后会自动执行 `run_region_anova.py`、`novelty_wide_summary.py`、`summary_results.py` 和最终报告生成。
+训练结果写入 `{{OUTPUT_ROOT}}/`。训练完成后会自动执行 `run_region_anova.py`、`novelty_wide_summary.py`、`summary_results.py` 和最终报告生成。
 
 ### 冒烟测试
 
@@ -161,11 +175,7 @@ python 聚合加贡献/main.py --smoke-one
 python 聚合加贡献_总结/main.py
 ```
 
-可以指定其他结果目录：
-
-```bash
-python 聚合加贡献_总结/main.py --run-root outputs/aggregate_contrib_runs
-```
+总结程序默认读取同一个 `{{OUTPUT_ROOT}}`，不需要额外传参；也可以通过 `--run-root` 指定其他结果目录。
 
 ### 学习率探针
 
@@ -173,7 +183,7 @@ python 聚合加贡献_总结/main.py --run-root outputs/aggregate_contrib_runs
 python 聚合加贡献/learning_rate_probe.py
 ```
 
-默认每个模型跑 seed=42、fold=1、25 epochs、`aggregate_contrib + gated_fusion`，输出至 `outputs/lr_probe_runs/<时间戳>/`。
+默认每个模型跑 seed=42、fold=1、25 epochs、`aggregate_contrib + gated_fusion`，输出至 `{{LR_PROBE_OUTPUT_ROOT}}/<时间戳>/`。
 
 ### 可选：重建 sentence–person 聚合/贡献表
 
@@ -181,7 +191,7 @@ python 聚合加贡献/learning_rate_probe.py
 python 聚合加贡献/build_sentence_person_contrib_dataset.py
 ```
 
-输出位于 `outputs/derived_data/`，不覆盖主训练输入。当前主训练流程直接在模型内部聚合，不依赖此派生表。
+输出位于 `{{DERIVED_DATA_ROOT}}/`，不覆盖主训练输入。当前主训练流程直接在模型内部聚合，不依赖此派生表。
 
 ## 评估口径
 

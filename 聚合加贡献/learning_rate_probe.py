@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse, csv, json, subprocess, sys
 from datetime import datetime
 from pathlib import Path
-from config import BACKBONE_LR_BY_MODEL, BATCH_SIZE, EPOCHS, HEAD_LR_BY_MODEL, LR_PROBE_OUTPUT_ROOT, MAIN_FEATURE_STRATEGY, MODEL_ROOT, MODELS, TRAIN_REGION200, TUNING_POLICY, VAL_REGION200
+from config import BACKBONE_LR_BY_MODEL, BATCH_SIZE, CACHE_ROOT, EPOCHS, HEAD_LR_BY_MODEL, LR_PROBE_OUTPUT_ROOT, MAIN_FEATURE_STRATEGY, MODEL_ROOT, MODELS, TRAIN_REGION200, TUNING_POLICY, VAL_REGION200, require_resolved_paths
 ROOT=Path(__file__).resolve().parent
 
 def parse_args():
@@ -28,7 +28,10 @@ def lrs(model,args):
     return bb,hd
 
 def main():
-    args=parse_args(); run_root=args.run_root if args.run_root is not None else args.out_root/datetime.now().strftime("run_%Y%m%d_%H%M%S"); run_root.mkdir(parents=True,exist_ok=True)
+    args=parse_args()
+    run_root=args.run_root if args.run_root is not None else args.out_root/datetime.now().strftime("run_%Y%m%d_%H%M%S")
+    require_resolved_paths({"TRAIN_REGION200":TRAIN_REGION200,"VAL_REGION200":VAL_REGION200,"MODEL_ROOT":MODEL_ROOT,"CACHE_ROOT":CACHE_ROOT,"LR_PROBE_OUTPUT_ROOT":run_root})
+    run_root.mkdir(parents=True,exist_ok=True)
     rows=[]; curves=[]
     for model in args.models:
         bb,hd=lrs(model,args); tag=f"{model}__{args.mode}__{args.condition}__{MAIN_FEATURE_STRATEGY}__seed{args.seed}__fold{args.fold}"; stage=run_root/"training"/tag

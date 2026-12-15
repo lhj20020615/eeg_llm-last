@@ -7,6 +7,7 @@ import argparse, json
 from pathlib import Path
 import numpy as np
 import pandas as pd
+from config import require_resolved_paths
 
 METRICS=["ACC","Precision_weighted","Recall_weighted","F1_weighted","Precision_macro","Recall_macro","F1_macro","Precision_LNM","Recall_LNM","F1_LNM","Precision_MNM","Recall_MNM","F1_MNM","Precision_HNM","Recall_HNM","F1_HNM"]
 
@@ -14,7 +15,9 @@ def parse_args():
     p=argparse.ArgumentParser(); p.add_argument("--run-root",type=Path,required=True); p.add_argument("--out-dir",type=Path,default=None); return p.parse_args()
 
 def main():
-    args=parse_args(); root=args.run_root; out=args.out_dir or root/"summary"; out.mkdir(parents=True,exist_ok=True)
+    args=parse_args(); root=args.run_root; out=args.out_dir or root/"summary"
+    require_resolved_paths({"OUTPUT_ROOT":root,"OUTPUT_SUMMARY":out})
+    out.mkdir(parents=True,exist_ok=True)
     rows=[]
     for path in sorted((root/"training").glob("*/best_result.json")):
         parts=path.parent.name.split("__")

@@ -95,12 +95,13 @@
     "aggregate"
   ],
   "data_upload": {
-    "relative_dir": "data",
+    "placeholder": "{{DATA_ROOT}}",
+    "env_var": "EEG_LLM_DATA_ROOT",
     "files": [
       "train_region200_subject.xlsx",
       "VAL_region200_subject.xlsx"
     ],
-    "note": "训练包和独立总结包均通过 config.py 的 DATA_ROOT 读取同一目录"
+    "note": "训练包和独立总结包均通过 config.py 的同一 DATA_ROOT 占位符读取"
   },
   "run_order": [
     "RoBERTa",
@@ -111,7 +112,7 @@
     "BERT",
     "MacBERT"
   ],
-  "output_root": "outputs/aggregate_contrib_runs",
+  "output_root": "{{OUTPUT_ROOT}}",
   "ablation": {
     "only_best_cell": true,
     "feature_strategies": [
@@ -144,6 +145,9 @@
     "summary/summary_results.xlsx",
     "summary/reviewer_7_13_update.md"
   ],
-  "models_root": "models",
-  "cache_root": ".cache"
+  "models_root": "{{MODEL_ROOT}}",
+  "cache_root": "{{CACHE_ROOT}}",
+  "output_root_env_var": "EEG_LLM_OUTPUT_ROOT",
+  "models_root_env_var": "EEG_LLM_MODEL_ROOT",
+  "cache_root_env_var": "EEG_LLM_CACHE_ROOT"
 }

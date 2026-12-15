@@ -16,7 +16,7 @@ from pathlib import Path
 import pandas as pd
 from scipy.stats import t as t_dist, ttest_rel, wilcoxon
 
-from config import BATCH_SIZE, EARLY_STOPPING_PATIENCE, EARLY_STOPPING_START_EPOCH, EPOCHS, FOLD_SEEDS, FULL_FEATURE_STRATEGIES, FUSION_MODES, MAIN_FEATURE_STRATEGY, MODEL_ROOT, MODELS, N_FOLDS, OUTPUT_ROOT, REGION_STRATEGIES, TRAIN_REGION200, VAL_REGION200
+from config import BATCH_SIZE, CACHE_ROOT, EARLY_STOPPING_PATIENCE, EARLY_STOPPING_START_EPOCH, EPOCHS, FOLD_SEEDS, FULL_FEATURE_STRATEGIES, FUSION_MODES, MAIN_FEATURE_STRATEGY, MODEL_ROOT, MODELS, N_FOLDS, OUTPUT_ROOT, REGION_STRATEGIES, TRAIN_REGION200, VAL_REGION200, require_resolved_paths
 
 
 def parse_args():
@@ -295,7 +295,13 @@ def run_post_analyses(args,best,payload):
 
 
 def main():
-    args=parse_args(); args.run_root.mkdir(parents=True,exist_ok=True)
+    args=parse_args()
+    needed={"TRAIN_REGION200":args.train_file,"VAL_REGION200":args.val_file,"OUTPUT_ROOT":args.run_root}
+    if not args.summary_only:
+        needed["MODEL_ROOT"]=args.model_root
+        needed["CACHE_ROOT"]=CACHE_ROOT
+    require_resolved_paths(needed)
+    args.run_root.mkdir(parents=True,exist_ok=True)
     if args.summary_only:
         best,payload=summarize(args)
         if not args.skip_analyses:

@@ -26,6 +26,7 @@ from config import (
     N_FOLDS,
     TRAIN_REGION200,
     VAL_REGION200,
+    require_resolved_paths,
 )
 
 BEST5_REGIONS = [
@@ -43,6 +44,12 @@ def selected_20d_columns():
 
 
 def build():
+    require_resolved_paths({
+        "TRAIN_REGION200": TRAIN_REGION200,
+        "VAL_REGION200": VAL_REGION200,
+        "DATASET_PATH": DATASET_PATH,
+        "BUILT_PROFILE_PATH": BUILT_PROFILE_PATH,
+    })
     DATASET_PATH.parent.mkdir(parents=True, exist_ok=True)
     train = pd.read_excel(TRAIN_REGION200)
     val = pd.read_excel(VAL_REGION200)

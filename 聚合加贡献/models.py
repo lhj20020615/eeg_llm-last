@@ -6,8 +6,8 @@
 BERT、MacBERT、RoBERTa、DistilBERTMultilingual、GPT2、
 Meta-Llama-3.2-1B、Qwen3-0.6B。
 
-所有本地目录与缓存均相对于仓库根目录（或由环境变量覆盖），
-不依赖任何服务器绝对路径。
+所有本地目录与缓存统一来自 config.py 中的 {{...}} 占位符或同名环境变量，
+不依赖任何本机或服务器绝对路径。
 """
 
 from __future__ import annotations
@@ -21,7 +21,15 @@ from pathlib import Path
 from config import CACHE_ROOT, MODEL_ROOT, MODELS, REPO_ROOT
 
 
+def _is_placeholder(path: str | Path) -> bool:
+    text = str(path)
+    return "{{" in text and "}}" in text
+
+
 def _resolve_path(value: str | Path) -> Path:
+    text = str(value)
+    if _is_placeholder(text):
+        return Path(text)
     path = Path(value).expanduser()
     if not path.is_absolute():
         path = REPO_ROOT / path
@@ -29,7 +37,6 @@ def _resolve_path(value: str | Path) -> Path:
 
 
 TMP_DIR = _resolve_path(os.environ.get("XUNLIAN_TMP_DIR", CACHE_ROOT / "tmp"))
-TMP_DIR.mkdir(parents=True, exist_ok=True)
 os.environ["TMPDIR"] = str(TMP_DIR)
 os.environ["TEMP"] = str(TMP_DIR)
 os.environ["TMP"] = str(TMP_DIR)
@@ -46,7 +53,7 @@ BIG_CACHE = MODELSCOPE_CACHE
 HOME_CACHE = MODELSCOPE_CACHE / "hub" / "models"
 HOME_CACHE_ALT = MODELSCOPE_CACHE / "hub"
 
-# 主训练入口会通过 --model-root 覆盖此列表；直接调用时默认使用仓库 models/。
+# 主训练入口会通过 --model-root 覆盖此列表；直接调用时使用 config.py 中的 MODEL_ROOT 占位符或环境变量。
 MODEL_ROOT_CANDIDATES = [str(MODEL_ROOT)]
 MODEL_ORDER = list(MODELS)
 DEFAULT_MODELS_FOR_DOWNLOAD = MODEL_ORDER
@@ -182,6 +189,12 @@ def get_model_root() -> str:
 def _get_snapshot_download():
     """延迟导入 modelscope；缺失时自动安装。"""
     global _snapshot_download
+    if _is_placeholder(TMP_DIR) or _is_placeholder(BIG_CACHE):
+        raise RuntimeError(
+            "路径占位符尚未配置：请替换 config.py 中的 {{CACHE_ROOT}}，"
+            "或设置环境变量 EEG_LLM_CACHE_ROOT。"
+        )
+    TMP_DIR.mkdir(parents=True, exist_ok=True)
     if _snapshot_download is not None:
         return _snapshot_download
     try:
@@ -219,7 +232,7 @@ def has_model_weights(path: str | Path) -> bool:
 
 
 def find_in_model_root(name: str) -> str | None:
-    """先按 models/<dir> 布局查找。"""
+    """先按 MODEL_ROOT 下的 <dir> 布局查找。"""
     for candidate in _model_root_candidates(name):
         if (candidate / "config.json").exists() and has_model_weights(candidate):
             return str(candidate)
@@ -257,7 +270,7 @@ def find_cached_by_keyword(keywords: list[str]) -> str | None:
 
 
 def _link_into_model_root(name: str, downloaded_path: str | Path) -> None:
-    """在缓存和 models/<dir> 之间建立软链接，方便固定目录结构。"""
+    """在缓存和 MODEL_ROOT/<dir> 之间建立软链接，方便固定目录结构。"""
     target = Path(get_model_root()) / MODEL_DIR_ALIASES[name][0]
     if target.exists():
         return
@@ -270,7 +283,7 @@ def _link_into_model_root(name: str, downloaded_path: str | Path) -> None:
 
 
 def ensure_model(name: str, verbose: bool = True) -> str:
-    """确保模型可用：models/ 本地目录 -> 缓存 -> 从魔搭下载。"""
+    """确保模型可用：MODEL_ROOT 本地目录 -> 缓存 -> 从魔搭下载。"""
     if name not in MODEL_DIR_ALIASES:
         raise KeyError(f"未知模型：{name}")
     if name not in FORCE_REDOWNLOAD_MODELS:
@@ -318,8 +331,8 @@ def ensure_model(name: str, verbose: bool = True) -> str:
 
     raise RuntimeError(
         f"{name} 的所有候选 ID 都不可用：{tried}。"
-        f"请把模型放到 {MODEL_ROOT}（可用 EEG_LLM_MODEL_ROOT 覆盖），"
-        "或确认网络与 modelscope 安装正常。"
+        "请替换 {{MODEL_ROOT}} 占位符，或设置 EEG_LLM_MODEL_ROOT 指向真实模型根目录；"
+        f"当前值为：{MODEL_ROOT}。也可确认网络与 modelscope 安装正常。"
     )
 
 
